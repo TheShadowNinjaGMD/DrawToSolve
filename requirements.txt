@@ -1,5 +1,7 @@
 gradio
-pix2tex
 sympy
 antlr4-python3-runtime==4.11.1
 pillow
+safetensors>=0.4.3
+torch>=2.1
+transformers>=5.25

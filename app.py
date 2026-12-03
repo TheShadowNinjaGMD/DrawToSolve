@@ -1,12 +1,43 @@
 import tempfile
 import gradio as gr
 from PIL import Image
-from pix2tex.cli import LatexOCR
 import sympy as sp
+import torch
 from sympy.parsing.latex import parse_latex
+from sympy.parsing.latex.errors import LaTeXParsingError
+from transformers import TrOCRProcessor, VisionEncoderDecoderModel
 
-# Load lightweight math OCR model once at startup (~25M parameters, runs on CPU)
-ocr_model = LatexOCR()
+OCR_MODEL_ID = "fhswf/TrOCR_Math_handwritten"
+ocr_processor = TrOCRProcessor.from_pretrained(OCR_MODEL_ID)
+device = torch.device(
+    "mps" if torch.backends.mps.is_available()
+    else "cuda" if torch.cuda.is_available()
+    else "cpu"
+)
+model_dtype = torch.float16 if device.type in {"mps", "cuda"} else torch.float32
+ocr_model = VisionEncoderDecoderModel.from_pretrained(
+    OCR_MODEL_ID,
+    torch_dtype=model_dtype,
+).to(device).eval()
+
+# Rebuild the model's deterministic positions if Transformers left them on the meta device.
+position_embeddings = ocr_model.decoder.model.decoder.embed_positions
+position_embeddings.weights = position_embeddings.get_embedding(
+    position_embeddings.weights.shape[0],
+    position_embeddings.embedding_dim,
+    position_embeddings.padding_idx,
+).to(device=device, dtype=model_dtype)
+
+
+def recognize_math(image: Image.Image) -> str:
+    pixel_values = ocr_processor(images=image, return_tensors="pt").pixel_values.to(device)
+    with torch.inference_mode():
+        generated = ocr_model.generate(pixel_values)
+    return ocr_processor.batch_decode(
+        generated,
+        skip_special_tokens=True,
+        clean_up_tokenization_spaces=False,
+    )[0].strip()
 
 
 def preprocess_canvas(sketch_data):
@@ -55,8 +86,8 @@ def solve_latex_expression(latex_str: str, mode: str):
             return "Hidden in Hint Mode", hint
         return answer, hint
 
-    except Exception:
-        return "Could not evaluate symbolically (check symbol clarity).", "Try writing numbers and operators (+, -, *, /, =) clearly with spacing."
+    except LaTeXParsingError:
+        return "Could not read the detected LaTeX.", "Correct the LaTeX above and click 'Solve Expression'."
 
 
 def process_drawing(sketch_data, mode):
@@ -66,7 +97,7 @@ def process_drawing(sketch_data, mode):
         return "No drawing detected.", "Please draw on the canvas first.", "", None, None, None
 
     # 1. Detect math symbols as LaTeX
-    detected_latex = ocr_model(img).strip()
+    detected_latex = recognize_math(img)
     if not detected_latex:
         return "No symbols detected.", "Try drawing larger and clearer.", "", None, None, None
 
@@ -135,7 +166,9 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
             detect_btn = gr.Button("Detect & Process", variant="primary")
 
         with gr.Column(scale=1):
-            latex_out = gr.Textbox(label="Detected LaTeX Expression", interactive=False)
+            latex_out = gr.Textbox(label="Detected LaTeX Expression (edit if needed)", interactive=True)
+            gr.Markdown("OCR can be inaccurate with handwriting. Correct the LaTeX above, then solve it here.")
+            solve_btn = gr.Button("Solve Expression")
             answer_out = gr.Textbox(label="Answer / Output", interactive=False)
             hint_state = gr.State("")
 
@@ -155,6 +188,11 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         fn=process_drawing,
         inputs=[canvas, mode_selector],
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
+    )
+    solve_btn.click(
+        fn=solve_latex_expression,
+        inputs=[latex_out, mode_selector],
+        outputs=[answer_out, hint_state],
     )
     yes_btn.click(fn=lambda h: handle_feedback("Yes", h), inputs=[hint_state], outputs=[feedback_out])
     no_btn.click(fn=lambda h: handle_feedback("No", h), inputs=[hint_state], outputs=[feedback_out])
