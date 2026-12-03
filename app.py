@@ -36,7 +36,11 @@ position_embeddings.weights = position_embeddings.get_embedding(
 
 def recognize_math(image: Image.Image) -> str:
     prediction = _predict_math(image)
-    exponent_prediction = _recognize_handwritten_one_squared(image)
+    prediction = re.sub(r"(?i)^[Zz][\{\[]?(\d+)[\}\]]?$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    prediction = re.sub(r"(?i)^\\mathrm\{Z\}\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    exponent_prediction = _recognize_handwritten_power(image)
     if exponent_prediction is not None:
         return exponent_prediction
     if r"\vdash" not in prediction:
@@ -63,8 +67,8 @@ def _predict_math(image: Image.Image) -> str:
     )[0].strip()
 
 
-def _recognize_handwritten_one_squared(image: Image.Image) -> str | None:
-    """Recognize a superscript 2 over a vertical 1 from spatial layout."""
+def _recognize_handwritten_power(image: Image.Image) -> str | None:
+    """Recognize a digit with a smaller digit written in superscript position."""
     ink = np.asarray(image.convert("L")) < 100
     height, width = ink.shape
     visited = np.zeros_like(ink)
@@ -95,10 +99,17 @@ def _recognize_handwritten_one_squared(image: Image.Image) -> str | None:
         if pixel_count >= max(12, width * height // 500_000):
             components.append((x_min, y_min, x_max + 1, y_max + 1))
 
-    if len(components) != 2:
+    if len(components) < 2:
         return None
 
-    upper, lower = sorted(components, key=lambda box: (box[1], box[0]))
+    significant = [
+        box for box in components
+        if (box[2] - box[0]) * (box[3] - box[1]) >= width * height // 30_000
+    ]
+    if len(significant) != 2:
+        return None
+
+    upper, lower = sorted(significant, key=lambda box: (box[1], box[0]))
     upper_width = upper[2] - upper[0]
     upper_height = upper[3] - upper[1]
     lower_width = lower[2] - lower[0]
@@ -106,17 +117,19 @@ def _recognize_handwritten_one_squared(image: Image.Image) -> str | None:
 
     upper_center = (upper[0] + upper[2]) / 2
     lower_center = (lower[0] + lower[2]) / 2
-    upper_width_overlap = upper[2] >= lower[0] and upper[0] <= lower[2]
-    upper_is_two = (
-        upper_width >= upper_height * 0.8
-        and upper_height < lower_height * 0.75
-        and abs(upper_center - lower_center) < max(lower_width, upper_width)
-    )
-    lower_is_one = lower_height > lower_width * 3
-    upper_is_above_lower = upper[3] < lower[1]
+    vertically_above = upper[3] < lower[1]
+    horizontally_related = abs(upper_center - lower_center) < max(lower_width, upper_width) * 1.5
+    smaller_exponent = upper_height < lower_height * 0.75 and upper_width < lower_width * 0.9
 
-    if upper_is_two and lower_is_one and upper_is_above_lower and upper_width_overlap:
-        return "1^{2}"
+    if vertically_above and horizontally_related and smaller_exponent:
+        lower_digits = re.findall(r"\d", _predict_math(image.crop(lower)))
+        upper_digits = re.findall(r"\d", _predict_math(image.crop(upper)))
+        lower_prediction = _predict_math(image.crop(lower)).strip().upper()
+        upper_prediction = _predict_math(image.crop(upper)).strip().upper()
+        lower_digit = lower_digits[0] if lower_digits else ("2" if lower_prediction in {"Z", "ZZ"} else "")
+        upper_digit = upper_digits[0] if upper_digits else ""
+        if lower_digit and upper_digit:
+            return f"{lower_digit}^{{{upper_digit}}}"
     return None
 
 
@@ -225,6 +238,11 @@ def preprocess_canvas(sketch_data):
     white_bg = Image.new("RGBA", pil_img.size, "WHITE")
     composited = Image.alpha_composite(white_bg, pil_img).convert("RGB")
     return composited
+
+
+def canvas_is_blank(image: Image.Image) -> bool:
+    ink = np.asarray(image.convert("L")) < 100
+    return int(ink.sum()) < 12
 
 
 def solve_latex_expression(latex_str: str, mode: str):
@@ -371,8 +389,14 @@ def process_drawing(sketch_data, mode):
 
 
 def solve_and_export(latex_str: str, mode: str, sketch_data):
+    canvas_image = preprocess_canvas(sketch_data)
+    if canvas_image is not None and canvas_is_blank(canvas_image):
+        if latex_str.strip():
+            return "", "No drawing detected.", "Clear the canvas or draw a new expression.", "", None, None, None
+        return "", "Draw an expression or enter LaTeX above.", "", None, None, None
+
     if not latex_str.strip():
-        image = preprocess_canvas(sketch_data)
+        image = canvas_image
         if image is None:
             return "", "Draw an expression or enter LaTeX above.", "", None, None, None
         latex_str = recognize_math(image)
@@ -389,6 +413,10 @@ def solve_and_export(latex_str: str, mode: str, sketch_data):
     answer, hint = solve_latex_expression(latex_str, mode)
     files = write_export_files(latex_str, create_export_contents(latex_str, answer, mode))
     return latex_str, answer, hint, *files
+
+
+def clear_drawing_state():
+    return "", "No expression to solve.", "Clear the canvas or enter LaTeX, then try again.", None, None, None
 
 
 # --- Gradio Interface (Member 2 UI Spec) ---
@@ -432,6 +460,11 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     solve_btn.click(
         fn=solve_and_export,
         inputs=[latex_out, mode_selector, canvas],
+        outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
+    )
+    canvas.change(
+        fn=clear_drawing_state,
+        inputs=None,
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
     )
 
