@@ -40,6 +40,9 @@ def recognize_math(image: Image.Image) -> str:
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^\\mathrm\{Z\}\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    product_prediction = _recognize_spaced_product(image)
+    if product_prediction is not None:
+        return product_prediction
     exponent_prediction = _recognize_handwritten_power(image)
     if exponent_prediction is not None:
         return exponent_prediction
@@ -67,8 +70,7 @@ def _predict_math(image: Image.Image) -> str:
     )[0].strip()
 
 
-def _recognize_handwritten_power(image: Image.Image) -> str | None:
-    """Recognize a digit with a smaller digit written in superscript position."""
+def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int, int, int, int]]]:
     ink = np.asarray(image.convert("L")) < 100
     height, width = ink.shape
     visited = np.zeros_like(ink)
@@ -97,7 +99,51 @@ def _recognize_handwritten_power(image: Image.Image) -> str | None:
                         pending.append((neighbor_y, neighbor_x))
 
         if pixel_count >= max(12, width * height // 500_000):
-            components.append((x_min, y_min, x_max + 1, y_max + 1))
+            components.append((x_min, y_min, x_max + 1, y_max + 1, pixel_count))
+    return ink, components
+
+
+def _recognize_spaced_product(image: Image.Image) -> str | None:
+    """Read three isolated strokes as digit, multiplication sign, digit."""
+    _, components = _ink_components(image)
+    min_area = image.width * image.height // 1_000
+    components = [
+        component for component in components
+        if (component[2] - component[0]) * (component[3] - component[1]) >= min_area
+    ]
+    if len(components) != 3:
+        return None
+
+    left, middle, right = sorted(components, key=lambda component: component[0])
+    if not left[2] < middle[0] < middle[2] < right[0]:
+        return None
+
+    predictions = []
+    for x_min, y_min, x_max, y_max, _ in (left, middle, right):
+        symbol = image.crop((x_min, y_min, x_max, y_max))
+        padding = max(8, max(symbol.size) // 8)
+        side = max(symbol.size) + padding * 2
+        padded = Image.new("RGB", (side, side), "white")
+        padded.paste(symbol, ((side - symbol.width) // 2, (side - symbol.height) // 2))
+        predictions.append(_predict_math(padded).strip())
+
+    left_digit = re.fullmatch(r"\D*([0-9])\D*", predictions[0])
+    right_digit = re.fullmatch(r"\D*([0-9])\D*", predictions[2])
+    middle_is_times = predictions[1].lower().strip("$\\{} ") in {"x", "×", "times", "cdot"}
+    left_width, left_height = left[2] - left[0], left[3] - left[1]
+    left_value = left_digit.group(1) if left_digit else (
+        "1" if left_height > left_width * 5 else None
+    )
+    if left_value and right_digit and middle_is_times:
+        return f"{left_value}\\times {right_digit.group(1)}"
+    return None
+
+
+def _recognize_handwritten_power(image: Image.Image) -> str | None:
+    """Recognize a digit with a smaller digit written in superscript position."""
+    _, components_with_counts = _ink_components(image)
+    components = [component[:4] for component in components_with_counts]
+    height, width = image.height, image.width
 
     if len(components) < 2:
         return None
