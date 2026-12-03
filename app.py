@@ -138,13 +138,6 @@ def process_drawing(sketch_data, mode):
     return detected_latex, answer, hint, tex_path.name, txt_path.name, md_path.name
 
 
-def handle_feedback(choice, current_hint):
-    """Member 2's Yes/No comprehension feedback loop."""
-    if choice == "Yes":
-        return "Awesome! Clear the canvas whenever you're ready to draw another problem."
-    return f"No problem! Step-by-step breakdown: {current_hint} Try breaking the expression into smaller parts first."
-
-
 # --- Gradio Interface (Member 2 UI Spec) ---
 with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
@@ -178,12 +171,6 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
                 txt_file = gr.File(label="Plain Text (.txt)")
                 md_file = gr.File(label="Markdown (.md)")
 
-            gr.Markdown("### Did you understand?")
-            with gr.Row():
-                yes_btn = gr.Button("Yes")
-                no_btn = gr.Button("No")
-            feedback_out = gr.Textbox(label="Feedback Response", interactive=False)
-
     detect_btn.click(
         fn=process_drawing,
         inputs=[canvas, mode_selector],
@@ -194,8 +181,6 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         inputs=[latex_out, mode_selector],
         outputs=[answer_out, hint_state],
     )
-    yes_btn.click(fn=lambda h: handle_feedback("Yes", h), inputs=[hint_state], outputs=[feedback_out])
-    no_btn.click(fn=lambda h: handle_feedback("No", h), inputs=[hint_state], outputs=[feedback_out])
 
 if __name__ == "__main__":
     demo.launch()
