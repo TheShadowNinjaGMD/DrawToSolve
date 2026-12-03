@@ -1,3 +1,6 @@
+from datetime import datetime
+from pathlib import Path
+import re
 import tempfile
 import gradio as gr
 from PIL import Image
@@ -117,14 +120,33 @@ def _plain_latex(latex_str: str) -> str:
     return sp.sstr(parse_latex(latex_str)).replace("**", "^")
 
 
-def write_export_files(contents: tuple[str, str, str]) -> tuple[str, str, str]:
+def write_export_files(latex_str: str, contents: tuple[str, str, str]) -> tuple[str, str, str]:
+    try:
+        equation = _plain_latex(latex_str)
+    except LaTeXParsingError:
+        equation = latex_str
+    equation_slug = equation.lower()
+    for operator, word in (
+        ("+", " plus "),
+        ("-", " minus "),
+        ("=", " equals "),
+        ("*", " times "),
+        ("/", " over "),
+        ("^", " power "),
+    ):
+        equation_slug = equation_slug.replace(operator, word)
+    equation_slug = re.sub(r"[^a-z0-9]+", "-", equation_slug).strip("-")[:80].strip("-")
+    if not equation_slug:
+        equation_slug = "expression"
+    timestamp = datetime.now().strftime("%Y-%m-%d-%H-%M-%S-%f")
+    filename_prefix = f"math-equation-{equation_slug}-at-{timestamp}"
+    export_dir = Path(tempfile.mkdtemp(prefix="draw-to-solve-"))
+
     paths = []
     for suffix, content in zip((".tex", ".txt", ".md"), contents, strict=True):
-        with tempfile.NamedTemporaryFile(
-            delete=False, suffix=suffix, mode="w", encoding="utf-8"
-        ) as export_file:
-            export_file.write(content)
-            paths.append(export_file.name)
+        export_path = export_dir / f"{filename_prefix}{suffix}"
+        export_path.write_text(content, encoding="utf-8")
+        paths.append(str(export_path))
     return paths[0], paths[1], paths[2]
 
 
@@ -171,14 +193,14 @@ def process_drawing(sketch_data, mode):
     # 3. Generate export files (.tex, .txt, .md)
     tex_content, txt_content, md_content = create_export_contents(detected_latex, answer, mode)
 
-    files = write_export_files((tex_content, txt_content, md_content))
+    files = write_export_files(detected_latex, (tex_content, txt_content, md_content))
     return detected_latex, answer, hint, *files
 
 
 def solve_and_export(latex_str: str, mode: str):
     latex_str = format_latex_expression(latex_str)
     answer, hint = solve_latex_expression(latex_str, mode)
-    files = write_export_files(create_export_contents(latex_str, answer, mode))
+    files = write_export_files(latex_str, create_export_contents(latex_str, answer, mode))
     return latex_str, answer, hint, *files
 
 
@@ -188,12 +210,12 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     gr.Markdown("Draw numbers and math symbols (`0-9`, `+`, `-`, `×`, `÷`, `=`, `x`, `^`, `√`) on the canvas below.")
 
     with gr.Row():
-        with gr.Column(scale=1):
+        with gr.Column(scale=2):
             canvas = gr.Sketchpad(
                 label="Math Drawing Pad",
                 type="numpy",
                 brush=gr.Brush(default_size=4, colors=["#000000"], color_mode="fixed"),
-                height=320,
+                height=560,
             )
             mode_selector = gr.Radio(
                 choices=["Solve", "Detect Only", "Give Hint"],
@@ -209,11 +231,11 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
             answer_out = gr.Textbox(label="Answer / Output", interactive=False)
             hint_state = gr.State("")
 
-            gr.Markdown("### Export Result")
-            with gr.Row():
-                tex_file = gr.File(label="LaTeX (.tex)")
-                txt_file = gr.File(label="Plain Text (.txt)")
-                md_file = gr.File(label="Markdown (.md)")
+    gr.Markdown("### Export Result")
+    with gr.Row(equal_height=True):
+        tex_file = gr.File(label="LaTeX (.tex)", scale=1)
+        txt_file = gr.File(label="Plain Text (.txt)", scale=1)
+        md_file = gr.File(label="Markdown (.md)", scale=1)
 
     detect_btn.click(
         fn=process_drawing,
