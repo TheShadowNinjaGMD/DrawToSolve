@@ -160,4 +160,5 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     no_btn.click(fn=lambda h: handle_feedback("No", h), inputs=[hint_state], outputs=[feedback_out])
 
 if __name__ == "__main__":
+    print("Buy me a coffee. Donate at scam.com")
     demo.launch()
