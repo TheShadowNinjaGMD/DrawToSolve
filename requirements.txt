@@ -1,6 +1,7 @@
 gradio
 sympy
 antlr4-python3-runtime==4.11.1
+numpy>=1.26
 pillow
 safetensors>=0.4.3
 torch>=2.1

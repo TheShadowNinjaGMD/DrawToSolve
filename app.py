@@ -1,9 +1,11 @@
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 import re
 import tempfile
 import gradio as gr
-from PIL import Image
+from PIL import Image, ImageDraw
+import numpy as np
 import sympy as sp
 import torch
 from sympy.parsing.latex import parse_latex
@@ -33,6 +35,21 @@ position_embeddings.weights = position_embeddings.get_embedding(
 
 
 def recognize_math(image: Image.Image) -> str:
+    prediction = _predict_math(image)
+    if r"\vdash" not in prediction:
+        return prediction
+
+    corrected_image = _correct_misdrawn_one_plus_one(image)
+    if corrected_image is None:
+        return prediction
+
+    corrected_prediction = _predict_math(corrected_image)
+    if re.fullmatch(r"\s*1\s*\+\s*1\s*", corrected_prediction):
+        return corrected_prediction
+    return prediction
+
+
+def _predict_math(image: Image.Image) -> str:
     pixel_values = ocr_processor(images=image, return_tensors="pt").pixel_values.to(device)
     with torch.inference_mode():
         generated = ocr_model.generate(pixel_values)
@@ -41,6 +58,99 @@ def recognize_math(image: Image.Image) -> str:
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
     )[0].strip()
+
+
+def _correct_misdrawn_one_plus_one(image: Image.Image) -> Image.Image | None:
+    ink = np.asarray(image.convert("L")) < 100
+    height, width = ink.shape
+    visited = np.zeros_like(ink)
+    components = []
+
+    for y, x in zip(*np.nonzero(ink)):
+        if visited[y, x]:
+            continue
+        visited[y, x] = True
+        pending = deque([(int(y), int(x))])
+        x_min = x_max = int(x)
+        y_min = y_max = int(y)
+        pixel_count = 0
+
+        while pending:
+            current_y, current_x = pending.pop()
+            pixel_count += 1
+            x_min = min(x_min, current_x)
+            x_max = max(x_max, current_x)
+            y_min = min(y_min, current_y)
+            y_max = max(y_max, current_y)
+            for neighbor_y in range(max(0, current_y - 1), min(height, current_y + 2)):
+                for neighbor_x in range(max(0, current_x - 1), min(width, current_x + 2)):
+                    if ink[neighbor_y, neighbor_x] and not visited[neighbor_y, neighbor_x]:
+                        visited[neighbor_y, neighbor_x] = True
+                        pending.append((neighbor_y, neighbor_x))
+
+        if pixel_count >= max(12, width * height // 500_000):
+            components.append((x_min, y_min, x_max + 1, y_max + 1))
+
+    if len(components) != 3:
+        return None
+
+    left, middle, right = sorted(components)
+    left_width, left_height = left[2] - left[0], left[3] - left[1]
+    middle_width, middle_height = middle[2] - middle[0], middle[3] - middle[1]
+    right_width, right_height = right[2] - right[0], right[3] - right[1]
+    if (
+        left_height < left_width * 5
+        or right_height < right_width * 5
+        or middle_width < middle_height * 1.4
+        or not left[2] < middle[0] < middle[2] < right[0]
+    ):
+        return None
+
+    middle_ink = ink[middle[1]:middle[3], middle[0]:middle[2]]
+    stem_position = int(np.argmax(middle_ink.sum(axis=0))) / middle_width
+    if 0.2 <= stem_position <= 0.8:
+        return None
+
+    corrected = image.convert("RGB").copy()
+    drawing = ImageDraw.Draw(corrected)
+    stroke_width = max(2, round((left_width + right_width) / 2))
+    for x_min, y_min, x_max, y_max in (left, right):
+        center_x = (x_min + x_max) // 2
+        serif = max(stroke_width * 2, 8)
+        drawing.line(
+            (center_x - serif, y_min + serif, center_x, y_min),
+            fill="black",
+            width=stroke_width,
+        )
+        drawing.line(
+            (center_x - serif, y_max - serif, center_x + serif, y_max - serif),
+            fill="black",
+            width=stroke_width,
+        )
+
+    padding = stroke_width * 2
+    drawing.rectangle(
+        (
+            max(0, middle[0] - padding),
+            max(0, middle[1] - padding),
+            min(width, middle[2] + padding),
+            min(height, middle[3] + padding),
+        ),
+        fill="white",
+    )
+    center_x = (middle[0] + middle[2]) // 2
+    center_y = (middle[1] + middle[3]) // 2
+    drawing.line(
+        (middle[0], center_y, middle[2], center_y),
+        fill="black",
+        width=stroke_width,
+    )
+    drawing.line(
+        (center_x, middle[1], center_x, middle[3]),
+        fill="black",
+        width=stroke_width,
+    )
+    return corrected
 
 
 def preprocess_canvas(sketch_data):
@@ -59,6 +169,9 @@ def preprocess_canvas(sketch_data):
 
 def solve_latex_expression(latex_str: str, mode: str):
     """Uses SymPy + rule-based logic to evaluate or give hints on detected LaTeX."""
+    if not latex_str.strip():
+        return "No expression to solve.", "Draw an expression or enter LaTeX above."
+
     if mode == "Detect Only":
         return "Detection complete (Solve mode disabled).", "Draw any equation and select 'Solve' to evaluate it."
 
@@ -197,7 +310,21 @@ def process_drawing(sketch_data, mode):
     return detected_latex, answer, hint, *files
 
 
-def solve_and_export(latex_str: str, mode: str):
+def solve_and_export(latex_str: str, mode: str, sketch_data):
+    if not latex_str.strip():
+        image = preprocess_canvas(sketch_data)
+        if image is None:
+            return "", "Draw an expression or enter LaTeX above.", "", None, None, None
+        latex_str = recognize_math(image)
+        if not latex_str:
+            return "", "No symbols detected.", "Try drawing larger and clearer.", None, None, None
+    elif r"\vdash" in latex_str and sketch_data is not None:
+        image = preprocess_canvas(sketch_data)
+        if image is not None:
+            prediction = recognize_math(image)
+            if prediction and r"\vdash" not in prediction:
+                latex_str = prediction
+
     latex_str = format_latex_expression(latex_str)
     answer, hint = solve_latex_expression(latex_str, mode)
     files = write_export_files(latex_str, create_export_contents(latex_str, answer, mode))
@@ -226,7 +353,7 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
 
         with gr.Column(scale=1):
             latex_out = gr.Textbox(label="Detected LaTeX Expression (edit if needed)", interactive=True)
-            gr.Markdown("OCR can be inaccurate with handwriting. Correct the LaTeX above, then solve it here.")
+            gr.Markdown("OCR can be inaccurate with handwriting. Correct the LaTeX above, then solve it here. If the field is empty, this button reads the canvas.")
             solve_btn = gr.Button("Solve Expression")
             answer_out = gr.Textbox(label="Answer / Output", interactive=False)
             hint_state = gr.State("")
@@ -244,7 +371,7 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     )
     solve_btn.click(
         fn=solve_and_export,
-        inputs=[latex_out, mode_selector],
+        inputs=[latex_out, mode_selector, canvas],
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
     )
 
