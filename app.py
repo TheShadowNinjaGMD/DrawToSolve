@@ -340,12 +340,35 @@ def format_latex_expression(latex_str: str) -> str:
             rhs = parse_latex(rhs_str.strip())
         except LaTeXParsingError:
             return latex_str
-        return f"{sp.latex(lhs)} = {sp.latex(rhs)}"
+        formatted = f"{sp.latex(lhs)} = {sp.latex(rhs)}"
+    else:
+        try:
+            formatted = sp.latex(parse_latex(latex_str))
+        except LaTeXParsingError:
+            return latex_str
+    if r"\times" in latex_str:
+        formatted = formatted.replace(r"\cdot", r"\times")
+    return formatted
+
+
+def render_latex_preview(latex_str: str) -> str:
+    if not latex_str.strip():
+        return "_Formatted math preview will appear here._"
 
     try:
-        return sp.latex(parse_latex(latex_str))
+        if "=" in latex_str:
+            lhs_str, rhs_str = latex_str.split("=", 1)
+            lhs = sp.latex(parse_latex(lhs_str.strip()))
+            rhs = sp.latex(parse_latex(rhs_str.strip()))
+            formatted = f"{lhs} = {rhs}"
+        else:
+            formatted = sp.latex(parse_latex(latex_str))
     except LaTeXParsingError:
-        return latex_str
+        return "_Could not render this LaTeX. Check the expression above._"
+
+    if r"\times" in latex_str:
+        formatted = formatted.replace(r"\cdot", r"\times")
+    return f"$$\n{formatted}\n$$"
 
 
 def _plain_latex(latex_str: str) -> str:
@@ -487,6 +510,7 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
 
         with gr.Column(scale=1):
             latex_out = gr.Textbox(label="Detected LaTeX Expression (edit if needed)", interactive=True)
+            latex_preview = gr.Markdown("_Formatted math preview will appear here._")
             gr.Markdown("OCR can be inaccurate with handwriting. Correct the LaTeX above, then solve it here. If the field is empty, this button reads the canvas.")
             solve_btn = gr.Button("Solve Expression")
             answer_out = gr.Textbox(label="Answer / Output", interactive=False)
@@ -507,6 +531,11 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         fn=solve_and_export,
         inputs=[latex_out, mode_selector, canvas],
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
+    )
+    latex_out.change(
+        fn=render_latex_preview,
+        inputs=latex_out,
+        outputs=latex_preview,
     )
     canvas.change(
         fn=clear_drawing_state,
