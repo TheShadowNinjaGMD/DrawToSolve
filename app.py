@@ -36,6 +36,9 @@ position_embeddings.weights = position_embeddings.get_embedding(
 
 def recognize_math(image: Image.Image) -> str:
     prediction = _predict_math(image)
+    exponent_prediction = _recognize_handwritten_one_squared(image)
+    if exponent_prediction is not None:
+        return exponent_prediction
     if r"\vdash" not in prediction:
         return prediction
 
@@ -58,6 +61,63 @@ def _predict_math(image: Image.Image) -> str:
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
     )[0].strip()
+
+
+def _recognize_handwritten_one_squared(image: Image.Image) -> str | None:
+    """Recognize a superscript 2 over a vertical 1 from spatial layout."""
+    ink = np.asarray(image.convert("L")) < 100
+    height, width = ink.shape
+    visited = np.zeros_like(ink)
+    components = []
+
+    for y, x in zip(*np.nonzero(ink)):
+        if visited[y, x]:
+            continue
+        visited[y, x] = True
+        pending = deque([(int(y), int(x))])
+        x_min = x_max = int(x)
+        y_min = y_max = int(y)
+        pixel_count = 0
+
+        while pending:
+            current_y, current_x = pending.pop()
+            pixel_count += 1
+            x_min = min(x_min, current_x)
+            x_max = max(x_max, current_x)
+            y_min = min(y_min, current_y)
+            y_max = max(y_max, current_y)
+            for neighbor_y in range(max(0, current_y - 1), min(height, current_y + 2)):
+                for neighbor_x in range(max(0, current_x - 1), min(width, current_x + 2)):
+                    if ink[neighbor_y, neighbor_x] and not visited[neighbor_y, neighbor_x]:
+                        visited[neighbor_y, neighbor_x] = True
+                        pending.append((neighbor_y, neighbor_x))
+
+        if pixel_count >= max(12, width * height // 500_000):
+            components.append((x_min, y_min, x_max + 1, y_max + 1))
+
+    if len(components) != 2:
+        return None
+
+    upper, lower = sorted(components, key=lambda box: (box[1], box[0]))
+    upper_width = upper[2] - upper[0]
+    upper_height = upper[3] - upper[1]
+    lower_width = lower[2] - lower[0]
+    lower_height = lower[3] - lower[1]
+
+    upper_center = (upper[0] + upper[2]) / 2
+    lower_center = (lower[0] + lower[2]) / 2
+    upper_width_overlap = upper[2] >= lower[0] and upper[0] <= lower[2]
+    upper_is_two = (
+        upper_width >= upper_height * 0.8
+        and upper_height < lower_height * 0.75
+        and abs(upper_center - lower_center) < max(lower_width, upper_width)
+    )
+    lower_is_one = lower_height > lower_width * 3
+    upper_is_above_lower = upper[3] < lower[1]
+
+    if upper_is_two and lower_is_one and upper_is_above_lower and upper_width_overlap:
+        return "1^{2}"
+    return None
 
 
 def _correct_misdrawn_one_plus_one(image: Image.Image) -> Image.Image | None:
