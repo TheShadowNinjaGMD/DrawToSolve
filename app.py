@@ -90,6 +90,70 @@ def solve_latex_expression(latex_str: str, mode: str):
         return "Could not read the detected LaTeX.", "Correct the LaTeX above and click 'Solve Expression'."
 
 
+def format_latex_expression(latex_str: str) -> str:
+    """Normalize parseable OCR LaTeX while preserving unparseable text for correction."""
+    latex_str = latex_str.strip()
+    if "=" in latex_str:
+        lhs_str, rhs_str = latex_str.split("=", 1)
+        try:
+            lhs = parse_latex(lhs_str.strip())
+            rhs = parse_latex(rhs_str.strip())
+        except LaTeXParsingError:
+            return latex_str
+        return f"{sp.latex(lhs)} = {sp.latex(rhs)}"
+
+    try:
+        return sp.latex(parse_latex(latex_str))
+    except LaTeXParsingError:
+        return latex_str
+
+
+def _plain_latex(latex_str: str) -> str:
+    if "=" in latex_str:
+        lhs_str, rhs_str = latex_str.split("=", 1)
+        lhs = sp.sstr(parse_latex(lhs_str.strip())).replace("**", "^")
+        rhs = sp.sstr(parse_latex(rhs_str.strip())).replace("**", "^")
+        return f"{lhs} = {rhs}"
+    return sp.sstr(parse_latex(latex_str)).replace("**", "^")
+
+
+def write_export_files(contents: tuple[str, str, str]) -> tuple[str, str, str]:
+    paths = []
+    for suffix, content in zip((".tex", ".txt", ".md"), contents, strict=True):
+        with tempfile.NamedTemporaryFile(
+            delete=False, suffix=suffix, mode="w", encoding="utf-8"
+        ) as export_file:
+            export_file.write(content)
+            paths.append(export_file.name)
+    return paths[0], paths[1], paths[2]
+
+
+def create_export_contents(latex_str: str, answer: str, mode: str) -> tuple[str, str, str]:
+    plain_expression = latex_str
+    try:
+        plain_expression = _plain_latex(latex_str)
+    except LaTeXParsingError:
+        pass
+
+    plain_content = plain_expression
+    if mode == "Solve" and not answer.startswith("Could not"):
+        if "=" in latex_str:
+            if not answer.startswith(("True ", "False ")):
+                plain_content = f"{plain_expression}\nSolution: {answer.replace('**', '^')}"
+        else:
+            plain_content = f"{plain_expression} = {answer.replace('**', '^')}"
+
+    tex_content = (
+        "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n"
+        f"\\section*{{Expression}}\n$${latex_str}$$\n"
+        f"\\section*{{Result}}\n{answer}\n"
+        "\\end{document}\n"
+    )
+    txt_content = plain_content + "\n"
+    md_content = f"```\n{plain_content}\n```\n"
+    return tex_content, txt_content, md_content
+
+
 def process_drawing(sketch_data, mode):
     """Main pipeline: Canvas -> LaTeX OCR -> Math Solver -> Export Files."""
     img = preprocess_canvas(sketch_data)
@@ -97,7 +161,7 @@ def process_drawing(sketch_data, mode):
         return "No drawing detected.", "Please draw on the canvas first.", "", None, None, None
 
     # 1. Detect math symbols as LaTeX
-    detected_latex = recognize_math(img)
+    detected_latex = format_latex_expression(recognize_math(img))
     if not detected_latex:
         return "No symbols detected.", "Try drawing larger and clearer.", "", None, None, None
 
@@ -105,37 +169,17 @@ def process_drawing(sketch_data, mode):
     answer, hint = solve_latex_expression(detected_latex, mode)
 
     # 3. Generate export files (.tex, .txt, .md)
-    tex_content = (
-        "\\documentclass{article}\n\\usepackage{amsmath}\n\\begin{document}\n"
-        f"\\section*{{Detected Expression}}\n$${detected_latex}$$\n"
-        f"\\section*{{Result}}\n{answer}\n"
-        f"\\section*{{Hint}}\n{hint}\n"
-        "\\end{document}\n"
-    )
-    txt_content = (
-        f"DETECTED EXPRESSION: {detected_latex}\n"
-        f"RESULT: {answer}\n"
-        f"HINT: {hint}\n"
-    )
-    md_content = (
-        f"## Detected Expression\n$${detected_latex}$$\n\n"
-        f"## Result\n**{answer}**\n\n"
-        f"## Hint\n{hint}\n"
-    )
+    tex_content, txt_content, md_content = create_export_contents(detected_latex, answer, mode)
 
-    tex_path = tempfile.NamedTemporaryFile(delete=False, suffix=".tex", mode="w", encoding="utf-8")
-    tex_path.write(tex_content)
-    tex_path.close()
+    files = write_export_files((tex_content, txt_content, md_content))
+    return detected_latex, answer, hint, *files
 
-    txt_path = tempfile.NamedTemporaryFile(delete=False, suffix=".txt", mode="w", encoding="utf-8")
-    txt_path.write(txt_content)
-    txt_path.close()
 
-    md_path = tempfile.NamedTemporaryFile(delete=False, suffix=".md", mode="w", encoding="utf-8")
-    md_path.write(md_content)
-    md_path.close()
-
-    return detected_latex, answer, hint, tex_path.name, txt_path.name, md_path.name
+def solve_and_export(latex_str: str, mode: str):
+    latex_str = format_latex_expression(latex_str)
+    answer, hint = solve_latex_expression(latex_str, mode)
+    files = write_export_files(create_export_contents(latex_str, answer, mode))
+    return latex_str, answer, hint, *files
 
 
 # --- Gradio Interface (Member 2 UI Spec) ---
@@ -177,9 +221,9 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
     )
     solve_btn.click(
-        fn=solve_latex_expression,
+        fn=solve_and_export,
         inputs=[latex_out, mode_selector],
-        outputs=[answer_out, hint_state],
+        outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
     )
 
 if __name__ == "__main__":
