@@ -6,6 +6,8 @@ dependencies = [
     "antlr4-python3-runtime==4.11.1",
     "gradio>=6.33.0",
     "pillow>=13.0.0",
-    "pix2tex>=0.1.4",
+    "safetensors>=0.4.3",
     "sympy>=1.14.0",
+    "torch>=2.1",
+    "transformers>=5.25",
 ]
