@@ -1,4 +1,4 @@
-"""Fine-tune the project's TrOCR math-recognition model on labeled images."""
+"""Fine-tune GLM-OCR on labeled math images."""
 
 import argparse
 import csv
@@ -9,26 +9,21 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 from transformers import (
+    AutoProcessor,
     EarlyStoppingCallback,
+    GlmOcrForConditionalGeneration,
     Seq2SeqTrainer,
     Seq2SeqTrainingArguments,
-    TrOCRProcessor,
-    VisionEncoderDecoderModel,
     set_seed,
 )
 
-DEFAULT_MODEL_ID = "fhswf/TrOCR_Math_handwritten"
+DEFAULT_MODEL_ID = "zai-org/GLM-OCR"
 
 
-class MathImageDataset(Dataset[dict[str, Any]]):
-    """Read image/LaTeX pairs from a CSV with ``image`` and ``text`` columns."""
+class GLMOcrMathDataset(Dataset[dict[str, Any]]):
+    """Read image/LaTeX pairs and format them for GLM-OCR chat training."""
 
-    def __init__(
-        self,
-        csv_path: Path,
-        processor: TrOCRProcessor,
-        max_target_length: int,
-    ) -> None:
+    def __init__(self, csv_path: Path, processor: Any, max_target_length: int) -> None:
         self.csv_path = csv_path
         self.processor = processor
         self.samples: list[tuple[Path, str]] = []
@@ -45,7 +40,6 @@ class MathImageDataset(Dataset[dict[str, Any]]):
                     raise ValueError(
                         f"{csv_path}:{row_number} must contain a non-empty image path and text"
                     )
-
                 image_path = Path(image_name)
                 if not image_path.is_absolute():
                     image_path = csv_path.parent / image_path
@@ -65,37 +59,89 @@ class MathImageDataset(Dataset[dict[str, Any]]):
     def __getitem__(self, index: int) -> dict[str, Any]:
         image_path, text = self.samples[index]
         with Image.open(image_path) as image:
-            pixel_values = self.processor.image_processor(
-                images=image.convert("RGB"),
+            pil_image = image.convert("RGB")
+
+            prompt_messages = [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "image", "image": pil_image},
+                        {"type": "text", "text": "Formula Recognition:"},
+                    ],
+                }
+            ]
+            training_messages = prompt_messages + [
+                {"role": "assistant", "content": [{"type": "text", "text": text}]}
+            ]
+
+            prompt = self.processor.apply_chat_template(
+                prompt_messages,
+                tokenize=True,
+                add_generation_prompt=True,
+                return_dict=True,
                 return_tensors="pt",
-            ).pixel_values.squeeze(0)
+            )
+            full = self.processor.apply_chat_template(
+                training_messages,
+                tokenize=True,
+                add_generation_prompt=False,
+                return_dict=True,
+                return_tensors="pt",
+            )
 
-        labels = self.processor.tokenizer(
-            text,
-            truncation=True,
-            max_length=self.max_target_length,
-        ).input_ids
-        return {"pixel_values": pixel_values, "labels": labels}
+        input_ids = full["input_ids"].squeeze(0)
+        if input_ids.numel() > self.max_target_length:
+            input_ids = input_ids[:self.max_target_length]
+        prompt_length = min(prompt["input_ids"].shape[-1], input_ids.numel())
+        labels = input_ids.clone()
+        labels[:prompt_length] = -100
+
+        result: dict[str, Any] = {
+            "input_ids": input_ids,
+            "attention_mask": full["attention_mask"].squeeze(0)[:input_ids.numel()],
+            "labels": labels,
+        }
+        for key in ("pixel_values", "image_grid_thw"):
+            if key in full:
+                result[key] = full[key].squeeze(0)
+        return result
 
 
-class MathDataCollator:
-    def __init__(self, processor: TrOCRProcessor) -> None:
+class GLMOcrDataCollator:
+    def __init__(self, processor: Any) -> None:
         self.processor = processor
 
     def __call__(self, examples: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
-        pixel_values = torch.stack([example["pixel_values"] for example in examples])
-        labels = self.processor.tokenizer.pad(
-            {"input_ids": [example["labels"] for example in examples]},
+        input_ids = self.processor.tokenizer.pad(
+            {"input_ids": [example["input_ids"] for example in examples]},
             padding=True,
             return_tensors="pt",
         ).input_ids
-        labels[labels == self.processor.tokenizer.pad_token_id] = -100
-        return {"pixel_values": pixel_values, "labels": labels}
+        pad_token_id = getattr(self.processor.tokenizer, "pad_token_id", None)
+        if pad_token_id is None:
+            raise ValueError("The model tokenizer must define a pad token")
+        attention_mask = input_ids.ne(pad_token_id)
+
+        labels = torch.full_like(input_ids, -100)
+        for row, example in enumerate(examples):
+            example_labels = example["labels"]
+            labels[row, :example_labels.numel()] = example_labels
+
+        batch: dict[str, torch.Tensor] = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "labels": labels,
+        }
+        for key in ("pixel_values", "image_grid_thw"):
+            values = [example[key] for example in examples if key in example]
+            if values:
+                batch[key] = torch.stack(values)
+        return batch
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Fine-tune TrOCR to recognize handwritten math from labeled images."
+        description="Fine-tune GLM-OCR to recognize handwritten math from labeled images."
     )
     parser.add_argument("--train-csv", type=Path, required=True, help="CSV with image,text columns")
     parser.add_argument(
@@ -130,24 +176,15 @@ def main() -> None:
         raise ValueError("Training and validation data must use separate CSV files")
 
     set_seed(args.seed)
-    processor = TrOCRProcessor.from_pretrained(args.model_id)
-    tokenizer = processor.tokenizer
-    if tokenizer.pad_token_id is None:
-        raise ValueError("The model tokenizer must define a pad token")
-
-    model = VisionEncoderDecoderModel.from_pretrained(args.model_id)
-    decoder_start_token_id = tokenizer.cls_token_id
-    if decoder_start_token_id is None:
-        decoder_start_token_id = tokenizer.bos_token_id
-    if decoder_start_token_id is None:
-        raise ValueError("The model tokenizer must define a CLS or BOS token")
-    model.config.decoder_start_token_id = decoder_start_token_id
-    model.config.pad_token_id = tokenizer.pad_token_id
-    model.config.eos_token_id = tokenizer.eos_token_id
+    processor = AutoProcessor.from_pretrained(args.model_id)
+    model = GlmOcrForConditionalGeneration.from_pretrained(
+        args.model_id,
+        dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+    )
     model.config.use_cache = False
-
-    train_dataset = MathImageDataset(args.train_csv, processor, args.max_target_length)
-    validation_dataset = MathImageDataset(args.validation_csv, processor, args.max_target_length)
+    train_dataset = GLMOcrMathDataset(args.train_csv, processor, args.max_target_length)
+    validation_dataset = GLMOcrMathDataset(args.validation_csv, processor, args.max_target_length)
+    data_collator = GLMOcrDataCollator(processor)
     training_args = Seq2SeqTrainingArguments(
         output_dir=str(args.output_dir),
         num_train_epochs=args.epochs,
@@ -165,8 +202,9 @@ def main() -> None:
         logging_strategy="steps",
         logging_steps=25,
         dataloader_num_workers=args.num_workers,
+        dataloader_pin_memory=torch.cuda.is_available(),
         remove_unused_columns=False,
-        gradient_checkpointing=True,
+        activation_checkpointing=True,
         fp16=torch.cuda.is_available(),
         optim="adamw_torch",
         report_to="none",
@@ -177,7 +215,7 @@ def main() -> None:
         args=training_args,
         train_dataset=train_dataset,
         eval_dataset=validation_dataset,
-        data_collator=MathDataCollator(processor),
+        data_collator=data_collator,
         processing_class=processor,
         callbacks=[EarlyStoppingCallback(early_stopping_patience=args.patience)],
     )
