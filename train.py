@@ -20,6 +20,13 @@ from transformers import (
 DEFAULT_MODEL_ID = "fhswf/TrOCR_Math_handwritten"
 
 
+class TrOCRVisionEncoderDecoderModel(VisionEncoderDecoderModel):
+    # Older checkpoints persist this unused TrOCR position-embedding buffer.
+    _keys_to_ignore_on_load_unexpected = [
+        r"decoder\.model\.decoder\.embed_positions\._float_tensor"
+    ]
+
+
 class MathImageDataset(Dataset[dict[str, Any]]):
     """Read image/LaTeX pairs from a CSV with ``image`` and ``text`` columns."""
 
@@ -135,8 +142,11 @@ def main() -> None:
     if tokenizer.pad_token_id is None:
         raise ValueError("The model tokenizer must define a pad token")
 
-    model = VisionEncoderDecoderModel.from_pretrained(args.model_id)
-    position_embeddings = model.decoder.model.decoder.embed_positions
+    model = TrOCRVisionEncoderDecoderModel.from_pretrained(args.model_id)
+    decoder = model.decoder
+    if decoder is None:
+        raise ValueError(f"{args.model_id} does not define a decoder")
+    position_embeddings = decoder.model.decoder.embed_positions
     position_weights = position_embeddings.weights
     if position_embeddings.weights.is_meta:
         position_weights = position_embeddings.get_embedding(
@@ -176,8 +186,9 @@ def main() -> None:
         logging_strategy="steps",
         logging_steps=25,
         dataloader_num_workers=args.num_workers,
+        dataloader_pin_memory=torch.cuda.is_available(),
         remove_unused_columns=False,
-        gradient_checkpointing=True,
+        activation_checkpointing=True,
         fp16=torch.cuda.is_available(),
         optim="adamw_torch",
         report_to="none",
