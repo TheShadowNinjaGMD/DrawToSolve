@@ -12,13 +12,13 @@
 
 ## Overview
 
-Handwritten math recognition uses [TrOCR Math Handwritten](https://huggingface.co/fhswf/TrOCR_Math_handwritten), fine-tuned on the MathWriting dataset. The model runs locally and downloads about 2.44 GB of weights from Hugging Face on first launch. Its weights are licensed under AFL-3.0. Recognition can still make mistakes; review the detected LaTeX before solving.
+Handwritten math recognition uses [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR), a 0.9B-parameter multimodal OCR model. Formula recognition is prompted directly from the drawn image. The model runs locally and downloads its weights from Hugging Face on first launch. GLM-OCR is released under the MIT license. Recognition can still make mistakes; review the detected LaTeX before solving.
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
 
 ## Fine-tuning the OCR model
 
-To fine-tune the pretrained TrOCR model, prepare separate `train.csv` and `validation.csv` files. Each CSV needs `image` and `text` columns; image paths are relative to that CSV's directory (or can be absolute). The `text` column should contain the exact LaTeX transcription.
+To fine-tune the pretrained GLM-OCR model, prepare separate `train.csv` and `validation.csv` files. Each CSV needs `image` and `text` columns; image paths are relative to that CSV's directory (or can be absolute). The `text` column should contain the exact LaTeX transcription.
 
 ```csv
 image,text

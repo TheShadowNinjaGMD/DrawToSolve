@@ -11,32 +11,23 @@ import sympy as sp
 import torch
 from sympy.parsing.latex import parse_latex
 from sympy.parsing.latex.errors import LaTeXParsingError
-from transformers import TrOCRProcessor, VisionEncoderDecoderModel
+from transformers import (
+    AutoProcessor,
+    GlmOcrForConditionalGeneration,
+)
 
-OCR_MODEL_ID = "fhswf/TrOCR_Math_handwritten"
-ocr_processor = TrOCRProcessor.from_pretrained(OCR_MODEL_ID)
+OCR_MODEL_ID = "zai-org/GLM-OCR"
+ocr_processor = AutoProcessor.from_pretrained(OCR_MODEL_ID)
 device = torch.device(
     "mps" if torch.backends.mps.is_available()
     else "cuda" if torch.cuda.is_available()
     else "cpu"
 )
 model_dtype = torch.float16 if device.type in {"mps", "cuda"} else torch.float32
-ocr_model = VisionEncoderDecoderModel.from_pretrained(
+ocr_model = GlmOcrForConditionalGeneration.from_pretrained(
     OCR_MODEL_ID,
-    torch_dtype=model_dtype,
+    dtype=model_dtype,
 ).to(device).eval()
-
-# Rebuild the model's deterministic positions if Transformers left them on the meta device.
-decoder = getattr(ocr_model, "decoder", None)
-decoder_model = getattr(decoder, "model", None)
-text_decoder = getattr(decoder_model, "decoder", None)
-position_embeddings = getattr(text_decoder, "embed_positions", None)
-if position_embeddings is not None:
-    position_embeddings.weights = position_embeddings.get_embedding(
-        position_embeddings.weights.shape[0],
-        position_embeddings.embedding_dim,
-        position_embeddings.padding_idx,
-    ).to(device=device, dtype=model_dtype)
 
 
 def recognize_math(image: Image.Image) -> str:
@@ -65,17 +56,33 @@ def recognize_math(image: Image.Image) -> str:
 
 
 def _predict_math(image: Image.Image) -> str:
-    pixel_values = ocr_processor(
-        images=image,
-        return_tensors="pt",  # type: ignore[reportCallIssue]
-    ).pixel_values.to(device)
+    messages = [
+        {
+            "role": "user",
+            "content": [
+                {"type": "image", "image": image},
+                {"type": "text", "text": "Formula Recognition:"},
+            ],
+        }
+    ]
+    inputs = ocr_processor.apply_chat_template(
+        messages,
+        tokenize=True,
+        add_generation_prompt=True,
+        return_dict=True,
+        return_tensors="pt",
+    ).to(device)
     with torch.inference_mode():
-        generated = getattr(ocr_model, "generate")(pixel_values)
-    return ocr_processor.batch_decode(
-        generated,
+        generated = ocr_model.generate(
+            **inputs,
+            max_new_tokens=512,
+            do_sample=False,
+        )
+    return ocr_processor.decode(
+        generated[0],
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
-    )[0].strip()
+    ).strip()
 
 
 def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int, int, int, int]]]:
