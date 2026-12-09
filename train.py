@@ -136,6 +136,14 @@ def main() -> None:
         raise ValueError("The model tokenizer must define a pad token")
 
     model = VisionEncoderDecoderModel.from_pretrained(args.model_id)
+    position_embeddings = model.decoder.model.decoder.embed_positions
+    if position_embeddings.weights.is_meta:
+        position_embeddings.weights = position_embeddings.get_embedding(
+            position_embeddings.weights.shape[0],
+            position_embeddings.embedding_dim,
+            position_embeddings.padding_idx,
+        )
+
     decoder_start_token_id = tokenizer.cls_token_id
     if decoder_start_token_id is None:
         decoder_start_token_id = tokenizer.bos_token_id
