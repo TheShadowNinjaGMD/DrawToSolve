@@ -3,6 +3,7 @@ from datetime import datetime
 from pathlib import Path
 import re
 import tempfile
+from typing import Any
 import gradio as gr
 from PIL import Image, ImageDraw
 import numpy as np
@@ -26,12 +27,16 @@ ocr_model = VisionEncoderDecoderModel.from_pretrained(
 ).to(device).eval()
 
 # Rebuild the model's deterministic positions if Transformers left them on the meta device.
-position_embeddings = ocr_model.decoder.model.decoder.embed_positions
-position_embeddings.weights = position_embeddings.get_embedding(
-    position_embeddings.weights.shape[0],
-    position_embeddings.embedding_dim,
-    position_embeddings.padding_idx,
-).to(device=device, dtype=model_dtype)
+decoder = getattr(ocr_model, "decoder", None)
+decoder_model = getattr(decoder, "model", None)
+text_decoder = getattr(decoder_model, "decoder", None)
+position_embeddings = getattr(text_decoder, "embed_positions", None)
+if position_embeddings is not None:
+    position_embeddings.weights = position_embeddings.get_embedding(
+        position_embeddings.weights.shape[0],
+        position_embeddings.embedding_dim,
+        position_embeddings.padding_idx,
+    ).to(device=device, dtype=model_dtype)
 
 
 def recognize_math(image: Image.Image) -> str:
@@ -60,9 +65,12 @@ def recognize_math(image: Image.Image) -> str:
 
 
 def _predict_math(image: Image.Image) -> str:
-    pixel_values = ocr_processor(images=image, return_tensors="pt").pixel_values.to(device)
+    pixel_values = ocr_processor(
+        images=image,
+        return_tensors="pt",  # type: ignore[reportCallIssue]
+    ).pixel_values.to(device)
     with torch.inference_mode():
-        generated = ocr_model.generate(pixel_values)
+        generated = getattr(ocr_model, "generate")(pixel_values)
     return ocr_processor.batch_decode(
         generated,
         skip_special_tokens=True,

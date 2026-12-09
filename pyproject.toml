@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "antlr4-python3-runtime==4.11.1",
+    "datasets>=5.2.0",
     "gradio>=6.33.0",
     "numpy>=1.26",
     "pillow>=13.0.0",

@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 *._
 ._DS_Store
+data/
+models/
+
+data/
+models/
