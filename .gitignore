@@ -12,3 +12,4 @@ models/
 data/
 models/
 .env.example
+.vscode/settings.json
