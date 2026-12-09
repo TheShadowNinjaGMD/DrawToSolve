@@ -137,12 +137,15 @@ def main() -> None:
 
     model = VisionEncoderDecoderModel.from_pretrained(args.model_id)
     position_embeddings = model.decoder.model.decoder.embed_positions
+    position_weights = position_embeddings.weights
     if position_embeddings.weights.is_meta:
-        position_embeddings.weights = position_embeddings.get_embedding(
+        position_weights = position_embeddings.get_embedding(
             position_embeddings.weights.shape[0],
             position_embeddings.embedding_dim,
             position_embeddings.padding_idx,
         )
+    del position_embeddings.weights
+    position_embeddings.register_buffer("weights", position_weights, persistent=False)
 
     decoder_start_token_id = tokenizer.cls_token_id
     if decoder_start_token_id is None:
