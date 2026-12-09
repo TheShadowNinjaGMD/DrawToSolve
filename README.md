@@ -14,6 +14,26 @@ Handwritten math recognition uses [TrOCR Math Handwritten](https://huggingface.c
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
 
+## Fine-tuning the OCR model
+
+To fine-tune the pretrained TrOCR model, prepare separate `train.csv` and `validation.csv` files. Each CSV needs `image` and `text` columns; image paths are relative to that CSV's directory (or can be absolute). The `text` column should contain the exact LaTeX transcription.
+
+```csv
+image,text
+images/example.png,\frac{1}{2}
+```
+
+Then run:
+
+```bash
+python train.py \
+  --train-csv data/train.csv \
+  --validation-csv data/validation.csv \
+  --output-dir models/math-ocr
+```
+
+The script selects the best checkpoint using validation loss and saves the model and processor in `models/math-ocr`. To use it in the app, change `OCR_MODEL_ID` in `app.py` to that directory. Use a held-out validation set with examples representative of the handwriting you want to recognize.
+
 ## Tech Stack
 
 - Python
