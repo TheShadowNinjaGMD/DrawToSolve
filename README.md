@@ -47,6 +47,14 @@ git clone https://github.com/TheShadowNinjaGMD/DrawToSolve.git
 cd DrawToSolve
 ```
 
+For authenticated Hugging Face downloads, copy `.env.example` to `.env`, add your token as `HF_TOKEN`, then start the app with:
+
+```bash
+uv run --env-file .env app.py
+```
+
+`.env` is ignored by Git; keep your token there and do not commit it.
+
 ## Contributing
 
 Issues and pull requests are welcome. For larger changes, please open an issue first to discuss what you would like to change.

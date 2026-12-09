@@ -5,6 +5,9 @@ __pycache__/
 ._DS_Store
 data/
 models/
+.env
+.env.*
+!.env.example
 
 data/
 models/
