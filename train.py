@@ -1,4 +1,4 @@
-"""Fine-tune a GLM-OCR or TrOCR math-recognition model on labeled images."""
+"""Fine-tune GLM-OCR on labeled math images."""
 
 import argparse
 import csv
@@ -9,97 +9,15 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 from transformers import (
+    AutoProcessor,
     EarlyStoppingCallback,
+    GlmOcrForConditionalGeneration,
     Seq2SeqTrainer,
     Seq2SeqTrainingArguments,
-    AutoProcessor,
-    GlmOcrForConditionalGeneration,
-    TrOCRProcessor,
-    VisionEncoderDecoderModel,
     set_seed,
 )
 
 DEFAULT_MODEL_ID = "zai-org/GLM-OCR"
-
-
-class TrOCRVisionEncoderDecoderModel(VisionEncoderDecoderModel):
-    # Older checkpoints persist this unused TrOCR position-embedding buffer.
-    _keys_to_ignore_on_load_unexpected = [
-        r"decoder\.model\.decoder\.embed_positions\._float_tensor"
-    ]
-
-
-class MathImageDataset(Dataset[dict[str, Any]]):
-    """Read image/LaTeX pairs from a CSV with ``image`` and ``text`` columns."""
-
-    def __init__(
-        self,
-        csv_path: Path,
-        processor: TrOCRProcessor,
-        max_target_length: int,
-    ) -> None:
-        self.csv_path = csv_path
-        self.processor = processor
-        self.samples: list[tuple[Path, str]] = []
-
-        with csv_path.open(newline="", encoding="utf-8") as file:
-            reader = csv.DictReader(file)
-            if reader.fieldnames is None or not {"image", "text"}.issubset(reader.fieldnames):
-                raise ValueError(f"{csv_path} must have 'image' and 'text' columns")
-
-            for row_number, row in enumerate(reader, start=2):
-                image_name = (row.get("image") or "").strip()
-                text = (row.get("text") or "").strip()
-                if not image_name or not text:
-                    raise ValueError(
-                        f"{csv_path}:{row_number} must contain a non-empty image path and text"
-                    )
-
-                image_path = Path(image_name)
-                if not image_path.is_absolute():
-                    image_path = csv_path.parent / image_path
-                if not image_path.is_file():
-                    raise FileNotFoundError(f"{csv_path}:{row_number}: image not found: {image_path}")
-                self.samples.append((image_path, text))
-
-        if not self.samples:
-            raise ValueError(f"{csv_path} contains no training examples")
-        if max_target_length < 2:
-            raise ValueError("--max-target-length must be at least 2")
-        self.max_target_length = max_target_length
-
-    def __len__(self) -> int:
-        return len(self.samples)
-
-    def __getitem__(self, index: int) -> dict[str, Any]:
-        image_path, text = self.samples[index]
-        with Image.open(image_path) as image:
-            pixel_values = self.processor.image_processor(
-                images=image.convert("RGB"),
-                return_tensors="pt",
-            ).pixel_values.squeeze(0)
-
-        labels = self.processor.tokenizer(
-            text,
-            truncation=True,
-            max_length=self.max_target_length,
-        ).input_ids
-        return {"pixel_values": pixel_values, "labels": labels}
-
-
-class MathDataCollator:
-    def __init__(self, processor: TrOCRProcessor) -> None:
-        self.processor = processor
-
-    def __call__(self, examples: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
-        pixel_values = torch.stack([example["pixel_values"] for example in examples])
-        labels = self.processor.tokenizer.pad(
-            {"input_ids": [example["labels"] for example in examples]},
-            padding=True,
-            return_tensors="pt",
-        ).input_ids
-        labels[labels == self.processor.tokenizer.pad_token_id] = -100
-        return {"pixel_values": pixel_values, "labels": labels}
 
 
 class GLMOcrMathDataset(Dataset[dict[str, Any]]):
@@ -223,7 +141,7 @@ class GLMOcrDataCollator:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Fine-tune GLM-OCR or TrOCR to recognize handwritten math from labeled images."
+        description="Fine-tune GLM-OCR to recognize handwritten math from labeled images."
     )
     parser.add_argument("--train-csv", type=Path, required=True, help="CSV with image,text columns")
     parser.add_argument(
@@ -258,51 +176,15 @@ def main() -> None:
         raise ValueError("Training and validation data must use separate CSV files")
 
     set_seed(args.seed)
-    is_glm_ocr = "glm-ocr" in args.model_id.lower() or "glm_ocr" in args.model_id.lower()
-
-    if is_glm_ocr:
-        processor = AutoProcessor.from_pretrained(args.model_id)
-        model = GlmOcrForConditionalGeneration.from_pretrained(
-            args.model_id,
-            dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
-        )
-        model.config.use_cache = False
-        train_dataset = GLMOcrMathDataset(args.train_csv, processor, args.max_target_length)
-        validation_dataset = GLMOcrMathDataset(args.validation_csv, processor, args.max_target_length)
-        data_collator = GLMOcrDataCollator(processor)
-    else:
-        processor = TrOCRProcessor.from_pretrained(args.model_id)
-        tokenizer = processor.tokenizer
-        if tokenizer.pad_token_id is None:
-            raise ValueError("The model tokenizer must define a pad token")
-
-        model = TrOCRVisionEncoderDecoderModel.from_pretrained(args.model_id)
-        decoder = model.decoder
-        if decoder is None:
-            raise ValueError(f"{args.model_id} does not define a decoder")
-        position_embeddings = decoder.model.decoder.embed_positions
-        position_weights = position_embeddings.weights
-        if position_embeddings.weights.is_meta:
-            position_weights = position_embeddings.get_embedding(
-                position_embeddings.weights.shape[0],
-                position_embeddings.embedding_dim,
-                position_embeddings.padding_idx,
-            )
-        del position_embeddings.weights
-        position_embeddings.register_buffer("weights", position_weights, persistent=False)
-
-        decoder_start_token_id = tokenizer.cls_token_id
-        if decoder_start_token_id is None:
-            decoder_start_token_id = tokenizer.bos_token_id
-        if decoder_start_token_id is None:
-            raise ValueError("The model tokenizer must define a CLS or BOS token")
-        model.config.decoder_start_token_id = decoder_start_token_id
-        model.config.pad_token_id = tokenizer.pad_token_id
-        model.config.eos_token_id = tokenizer.eos_token_id
-        model.config.use_cache = False
-        train_dataset = MathImageDataset(args.train_csv, processor, args.max_target_length)
-        validation_dataset = MathImageDataset(args.validation_csv, processor, args.max_target_length)
-        data_collator = MathDataCollator(processor)
+    processor = AutoProcessor.from_pretrained(args.model_id)
+    model = GlmOcrForConditionalGeneration.from_pretrained(
+        args.model_id,
+        dtype=torch.float16 if torch.cuda.is_available() else torch.float32,
+    )
+    model.config.use_cache = False
+    train_dataset = GLMOcrMathDataset(args.train_csv, processor, args.max_target_length)
+    validation_dataset = GLMOcrMathDataset(args.validation_csv, processor, args.max_target_length)
+    data_collator = GLMOcrDataCollator(processor)
     training_args = Seq2SeqTrainingArguments(
         output_dir=str(args.output_dir),
         num_train_epochs=args.epochs,
