@@ -11,3 +11,4 @@ models/
 
 data/
 models/
+.env.example
