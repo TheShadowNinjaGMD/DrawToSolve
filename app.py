@@ -65,7 +65,10 @@ def recognize_math(image: Image.Image) -> str:
 
 
 def _predict_math(image: Image.Image) -> str:
-    pixel_values = ocr_processor(images=image, return_tensors="pt").pixel_values.to(device)
+    pixel_values = ocr_processor(
+        images=image,
+        return_tensors="pt",  # type: ignore[reportCallIssue]
+    ).pixel_values.to(device)
     with torch.inference_mode():
         generated = getattr(ocr_model, "generate")(pixel_values)
     return ocr_processor.batch_decode(
