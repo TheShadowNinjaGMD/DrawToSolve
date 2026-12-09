@@ -34,6 +34,23 @@ python train.py \
 
 The script selects the best checkpoint using validation loss and saves the model and processor in `models/math-ocr`. To use it in the app, change `OCR_MODEL_ID` in `app.py` to that directory. Use a held-out validation set with examples representative of the handwriting you want to recognize.
 
+### Collecting handwritten samples
+
+Run the sample collector to open a local drawing page:
+
+```bash
+python trainsim.py
+```
+
+Draw a symbol or expression, enter its exact LaTeX label (for example `\times` or `\frac{1}{2}`), and choose whether it belongs in training or validation. The collector saves cropped, optimized 1-bit PNGs and compatible CSV files under `data/handwritten/`. Use those files directly with the fine-tuning command:
+
+```bash
+python train.py \
+  --train-csv data/handwritten/train.csv \
+  --validation-csv data/handwritten/validation.csv \
+  --output-dir models/math-ocr
+```
+
 ## Tech Stack
 
 - Python
