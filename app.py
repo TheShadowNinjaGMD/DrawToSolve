@@ -36,6 +36,10 @@ def recognize_math(image: Image.Image) -> str:
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^\\mathrm\{Z\}\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    if re.fullmatch(r"\s*\+\s*\|\s*", prediction):
+        corrected_prediction = _recognize_one_plus_one(image)
+        if corrected_prediction is not None:
+            return corrected_prediction
     product_prediction = _recognize_spaced_product(image)
     if product_prediction is not None:
         return product_prediction
@@ -116,6 +120,44 @@ def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int
         if pixel_count >= max(12, width * height // 500_000):
             components.append((x_min, y_min, x_max + 1, y_max + 1, pixel_count))
     return ink, components
+
+
+def _recognize_one_plus_one(image: Image.Image) -> str | None:
+    ink, components = _ink_components(image)
+    if len(components) != 3:
+        return None
+
+    left, middle, right = sorted(components, key=lambda component: component[0])
+    left_width, left_height = left[2] - left[0], left[3] - left[1]
+    middle_width, middle_height = middle[2] - middle[0], middle[3] - middle[1]
+    right_width, right_height = right[2] - right[0], right[3] - right[1]
+    if (
+        not left[2] < middle[0] < middle[2] < right[0]
+        or left_height < left_width * 2
+        or right_height < right_width * 2
+        or middle_width < max(left_width, right_width) * 1.5
+        or not 0.5 <= middle_width / middle_height <= 1.8
+    ):
+        return None
+
+    left_center_y = (left[1] + left[3]) / 2
+    middle_center_y = (middle[1] + middle[3]) / 2
+    right_center_y = (right[1] + right[3]) / 2
+    digit_height = max(left_height, right_height)
+    if (
+        abs(left_center_y - right_center_y) > digit_height * 0.35
+        or abs(middle_center_y - (left_center_y + right_center_y) / 2) > digit_height * 0.4
+        or middle_height > digit_height * 1.25
+    ):
+        return None
+
+    middle_ink = ink[middle[1]:middle[3], middle[0]:middle[2]]
+    if (
+        middle_ink.sum(axis=1).max() < middle_width * 0.6
+        or middle_ink.sum(axis=0).max() < middle_height * 0.6
+    ):
+        return None
+    return "1+1"
 
 
 def _recognize_spaced_product(image: Image.Image) -> str | None:
@@ -298,7 +340,8 @@ def preprocess_canvas(sketch_data):
     pil_img = Image.fromarray(img).convert("RGBA")
     white_bg = Image.new("RGBA", pil_img.size, "WHITE")
     composited = Image.alpha_composite(white_bg, pil_img).convert("RGB")
-    return composited
+    normalized = np.min(np.asarray(composited), axis=2).astype(np.uint8)
+    return Image.fromarray(normalized).convert("RGB")
 
 
 def canvas_is_blank(image: Image.Image) -> bool:
@@ -506,14 +549,18 @@ def clear_drawing_state():
 # --- Gradio Interface (Member 2 UI Spec) ---
 with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
-    gr.Markdown("Draw numbers and math symbols (`0-9`, `+`, `-`, `×`, `÷`, `=`, `x`, `^`, `√`) on the canvas below.")
+    gr.Markdown("Draw numbers and math symbols (`0-9`, `+`, `-`, `×`, `÷`, `=`, `x`, `^`, `√`) on the canvas below. Choose a pen color from the drawing toolbar.")
 
     with gr.Row():
         with gr.Column(scale=2):
             canvas = gr.Sketchpad(
                 label="Math Drawing Pad",
                 type="numpy",
-                brush=gr.Brush(default_size=4, colors=["#000000"], color_mode="fixed"),
+                brush=gr.Brush(
+                    default_size=4,
+                    colors=["#000000", "#d32f2f", "#1976d2", "#388e3c", "#f57c00", "#7b1fa2"],
+                    color_mode="defaults",
+                ),
                 height=560,
             )
             mode_selector = gr.Radio(
