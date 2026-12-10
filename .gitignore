@@ -5,6 +5,7 @@ __pycache__/
 ._DS_Store
 data/
 models/
-
-data/
-models/
+.env
+.env.*
+!.env.example
+.vscode/

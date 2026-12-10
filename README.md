@@ -16,6 +16,8 @@ Handwritten math recognition uses [GLM-OCR](https://huggingface.co/zai-org/GLM-O
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
 
+Use the **Test OCR** panel to compare a drawing with expected LaTeX without solving it. The recognizer handles superscripts (`^{...}`), subscripts (`_{...}`), and common OCR confusions such as `|`/`1` and `z`/`2`, but handwriting recognition is not guaranteed to be perfect. Select **Shape** eraser behavior, then use the canvas eraser to remove an entire connected mark by touching it. The draw tool remains selected until you manually choose another toolbar tool.
+
 ## Fine-tuning the OCR model
 
 To fine-tune the pretrained GLM-OCR model, prepare separate `train.csv` and `validation.csv` files. Each CSV needs `image` and `text` columns; image paths are relative to that CSV's directory (or can be absolute). The `text` column should contain the exact LaTeX transcription.
@@ -63,6 +65,14 @@ python train.py \
 git clone https://github.com/TheShadowNinjaGMD/DrawToSolve.git
 cd DrawToSolve
 ```
+
+For authenticated Hugging Face downloads, copy `.env.example` to `.env`, add your token as `HF_TOKEN`, then start the app with:
+
+```bash
+uv run --env-file .env app.py
+```
+
+`.env` is ignored by Git; keep your token there and do not commit it.
 
 ## Contributing
 
