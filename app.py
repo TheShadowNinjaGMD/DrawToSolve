@@ -36,17 +36,22 @@ def recognize_math(image: Image.Image) -> str:
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^\\mathrm\{Z\}\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
-    if re.fullmatch(r"\s*\+\s*\|\s*", prediction):
+    vertical_mark = r"(?:1|\||\\(?:l|r)?vert)"
+    if re.fullmatch(
+        rf"\s*(?:\+\s*{vertical_mark}|{vertical_mark}\s*\+\s*{vertical_mark})\s*",
+        prediction,
+    ):
         corrected_prediction = _recognize_one_plus_one(image)
         if corrected_prediction is not None:
             return corrected_prediction
     product_prediction = _recognize_spaced_product(image)
     if product_prediction is not None:
         return product_prediction
-    exponent_prediction = _recognize_handwritten_power(image)
-    if exponent_prediction is not None:
-        return exponent_prediction
     if r"\vdash" not in prediction:
+        if not re.search(r"[_^]", prediction):
+            index_prediction = _recognize_handwritten_index(image)
+            if index_prediction is not None:
+                return index_prediction
         return prediction
 
     corrected_image = _correct_misdrawn_one_plus_one(image)
@@ -65,7 +70,15 @@ def _predict_math(image: Image.Image) -> str:
             "role": "user",
             "content": [
                 {"type": "image", "image": image},
-                {"type": "text", "text": "Formula Recognition:"},
+                {
+                    "type": "text",
+                    "text": (
+                        "Formula Recognition: Transcribe the complete handwritten "
+                        "mathematical expression into LaTeX. Preserve every digit and "
+                        "symbol. Use ^{...} for superscripts and _{...} for subscripts. "
+                        "Return only the expression."
+                    ),
+                },
             ],
         }
     ]
@@ -82,11 +95,17 @@ def _predict_math(image: Image.Image) -> str:
             max_new_tokens=512,
             do_sample=False,
         )
-    return ocr_processor.decode(
-        generated[0],
+    input_length = inputs["input_ids"].shape[-1]
+    prediction = ocr_processor.decode(
+        generated[0, input_length:],
         skip_special_tokens=True,
         clean_up_tokenization_spaces=False,
     ).strip()
+    if prediction.startswith("$$") and prediction.endswith("$$"):
+        prediction = prediction[2:-2].strip()
+    elif prediction.startswith("$") and prediction.endswith("$"):
+        prediction = prediction[1:-1].strip()
+    return prediction
 
 
 def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int, int, int, int]]]:
@@ -124,10 +143,28 @@ def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int
 
 def _recognize_one_plus_one(image: Image.Image) -> str | None:
     ink, components = _ink_components(image)
-    if len(components) != 3:
+    if len(components) < 3:
         return None
 
-    left, middle, right = sorted(components, key=lambda component: component[0])
+    component_widths = [component[2] - component[0] for component in components]
+    merge_gap = max(3, min(15, int(np.median(component_widths) * 3)))
+    groups: list[tuple[int, int, int, int]] = []
+    for component in sorted(components, key=lambda item: item[0]):
+        x_min, y_min, x_max, y_max = component[:4]
+        if groups and x_min - groups[-1][2] <= merge_gap:
+            previous = groups[-1]
+            groups[-1] = (
+                previous[0],
+                min(previous[1], y_min),
+                max(previous[2], x_max),
+                max(previous[3], y_max),
+            )
+        else:
+            groups.append((x_min, y_min, x_max, y_max))
+    if len(groups) != 3:
+        return None
+
+    left, middle, right = groups
     left_width, left_height = left[2] - left[0], left[3] - left[1]
     middle_width, middle_height = middle[2] - middle[0], middle[3] - middle[1]
     right_width, right_height = right[2] - right[0], right[3] - right[1]
@@ -153,8 +190,8 @@ def _recognize_one_plus_one(image: Image.Image) -> str | None:
 
     middle_ink = ink[middle[1]:middle[3], middle[0]:middle[2]]
     if (
-        middle_ink.sum(axis=1).max() < middle_width * 0.6
-        or middle_ink.sum(axis=0).max() < middle_height * 0.6
+        middle_ink.sum(axis=1).max() < middle_width * 0.35
+        or middle_ink.sum(axis=0).max() < middle_height * 0.35
     ):
         return None
     return "1+1"
@@ -196,8 +233,8 @@ def _recognize_spaced_product(image: Image.Image) -> str | None:
     return None
 
 
-def _recognize_handwritten_power(image: Image.Image) -> str | None:
-    """Recognize a digit with a smaller digit written in superscript position."""
+def _recognize_handwritten_index(image: Image.Image) -> str | None:
+    """Recognize a smaller mark positioned as a superscript or subscript."""
     _, components_with_counts = _ink_components(image)
     components = [component[:4] for component in components_with_counts]
     height, width = image.height, image.width
@@ -212,27 +249,33 @@ def _recognize_handwritten_power(image: Image.Image) -> str | None:
     if len(significant) != 2:
         return None
 
-    upper, lower = sorted(significant, key=lambda box: (box[1], box[0]))
-    upper_width = upper[2] - upper[0]
-    upper_height = upper[3] - upper[1]
-    lower_width = lower[2] - lower[0]
-    lower_height = lower[3] - lower[1]
+    for base, index in ((significant[0], significant[1]), (significant[1], significant[0])):
+        base_width, base_height = base[2] - base[0], base[3] - base[1]
+        index_width, index_height = index[2] - index[0], index[3] - index[1]
+        base_center_x = (base[0] + base[2]) / 2
+        base_center_y = (base[1] + base[3]) / 2
+        index_center_x = (index[0] + index[2]) / 2
+        index_center_y = (index[1] + index[3]) / 2
+        if (
+            index_height >= base_height * 0.75
+            or index_width >= base_width * 0.9
+            or index_center_x < base_center_x - base_width * 0.1
+            or index_center_x > base[2] + base_width
+        ):
+            continue
 
-    upper_center = (upper[0] + upper[2]) / 2
-    lower_center = (lower[0] + lower[2]) / 2
-    vertically_above = upper[3] < lower[1]
-    horizontally_related = abs(upper_center - lower_center) < max(lower_width, upper_width) * 1.5
-    smaller_exponent = upper_height < lower_height * 0.75 and upper_width < lower_width * 0.9
+        if index_center_y < base_center_y - base_height * 0.15:
+            marker = "^"
+        elif index_center_y > base_center_y + base_height * 0.15:
+            marker = "_"
+        else:
+            continue
 
-    if vertically_above and horizontally_related and smaller_exponent:
-        lower_digits = re.findall(r"\d", _predict_math(image.crop(lower)))
-        upper_digits = re.findall(r"\d", _predict_math(image.crop(upper)))
-        lower_prediction = _predict_math(image.crop(lower)).strip().upper()
-        upper_prediction = _predict_math(image.crop(upper)).strip().upper()
-        lower_digit = lower_digits[0] if lower_digits else ("2" if lower_prediction in {"Z", "ZZ"} else "")
-        upper_digit = upper_digits[0] if upper_digits else ""
-        if lower_digit and upper_digit:
-            return f"{lower_digit}^{{{upper_digit}}}"
+        base_prediction = re.sub(r"\s+", "", _predict_math(image.crop(base)))
+        index_prediction = re.sub(r"\s+", "", _predict_math(image.crop(index)))
+        token_pattern = r"(?:[A-Za-z0-9]+|\\[A-Za-z]+(?:\{[A-Za-z0-9]+\})?)"
+        if re.fullmatch(token_pattern, base_prediction) and re.fullmatch(token_pattern, index_prediction):
+            return f"{base_prediction}{marker}{{{index_prediction}}}"
     return None
 
 
@@ -515,6 +558,34 @@ def process_drawing(sketch_data, mode):
     return detected_latex, answer, hint, *files
 
 
+def check_ocr(sketch_data, expected_expression: str) -> tuple[str, str]:
+    image = preprocess_canvas(sketch_data)
+    if image is None or canvas_is_blank(image):
+        return "", "Draw an expression on the canvas first."
+
+    detected = recognize_math(image)
+    if not detected.strip():
+        return "", "OCR returned no text."
+    if not expected_expression.strip():
+        return detected, "Enter the expected expression to compare."
+
+    detected_normalized = _normalize_ocr_test_expression(detected)
+    expected_normalized = _normalize_ocr_test_expression(expected_expression)
+    if detected_normalized == expected_normalized:
+        return detected, "Match."
+    return detected, f"Mismatch. Expected {expected_expression.strip()}; got {detected.strip()}."
+
+
+def _normalize_ocr_test_expression(expression: str) -> str:
+    expression = expression.strip()
+    if expression.startswith("$$") and expression.endswith("$$"):
+        expression = expression[2:-2].strip()
+    elif expression.startswith("$") and expression.endswith("$"):
+        expression = expression[1:-1].strip()
+    expression = re.sub(r"\s+", "", expression)
+    return re.sub(r"([_^])\{(\\[A-Za-z]+|[A-Za-z0-9])\}", r"\1\2", expression)
+
+
 def solve_and_export(latex_str: str, mode: str, sketch_data):
     canvas_image = preprocess_canvas(sketch_data)
     if canvas_image is not None and canvas_is_blank(canvas_image):
@@ -549,7 +620,7 @@ def clear_drawing_state():
 # --- Gradio Interface (Member 2 UI Spec) ---
 with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
-    gr.Markdown("Draw numbers and math symbols (`0-9`, `+`, `-`, `×`, `÷`, `=`, `x`, `^`, `√`) on the canvas below. Choose a pen color from the drawing toolbar.")
+    gr.Markdown("Draw digits, operators, variables, roots, and expressions with superscripts (`^`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
 
     with gr.Row():
         with gr.Column(scale=2):
@@ -578,6 +649,13 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
             answer_out = gr.Textbox(label="Answer / Output", interactive=False)
             hint_state = gr.State("")
 
+            with gr.Accordion("Test OCR", open=False):
+                gr.Markdown("Draw an expression, enter its expected LaTeX, and compare it with the OCR result.")
+                expected_expression = gr.Textbox(label="Expected expression (LaTeX)")
+                test_ocr_btn = gr.Button("Run OCR test")
+                test_ocr_output = gr.Textbox(label="OCR result", interactive=False)
+                test_ocr_status = gr.Textbox(label="Test result", interactive=False)
+
     gr.Markdown("### Export Result")
     with gr.Row(equal_height=True):
         tex_file = gr.File(label="LaTeX (.tex)", scale=1)
@@ -593,6 +671,11 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         fn=solve_and_export,
         inputs=[latex_out, mode_selector, canvas],
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
+    )
+    test_ocr_btn.click(
+        fn=check_ocr,
+        inputs=[canvas, expected_expression],
+        outputs=[test_ocr_output, test_ocr_status],
     )
     latex_out.change(
         fn=render_latex_preview,

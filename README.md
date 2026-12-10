@@ -16,6 +16,8 @@ Handwritten math recognition uses [GLM-OCR](https://huggingface.co/zai-org/GLM-O
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
 
+Use the **Test OCR** panel to compare a drawing with expected LaTeX without solving it. The recognizer handles superscripts (`^{...}`) and subscripts (`_{...}`), but handwriting recognition is not guaranteed to be perfect.
+
 ## Fine-tuning the OCR model
 
 To fine-tune the pretrained GLM-OCR model, prepare separate `train.csv` and `validation.csv` files. Each CSV needs `image` and `text` columns; image paths are relative to that CSV's directory (or can be absolute). The `text` column should contain the exact LaTeX transcription.
