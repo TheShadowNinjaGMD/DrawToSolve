@@ -32,6 +32,7 @@ ocr_model = GlmOcrForConditionalGeneration.from_pretrained(
 
 def recognize_math(image: Image.Image) -> str:
     prediction = _predict_math(image)
+    prediction = _correct_spurious_digit_relation(image, prediction)
     prediction = re.sub(r"(?i)^[Zz][\{\[]?(\d+)[\}\]]?$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
@@ -68,6 +69,31 @@ def recognize_math(image: Image.Image) -> str:
     if re.fullmatch(r"\s*1\s*\+\s*1\s*", corrected_prediction):
         return corrected_prediction
     return prediction
+
+
+def _correct_spurious_digit_relation(image: Image.Image, prediction: str) -> str:
+    match = re.fullmatch(r"\s*([0-9])\s*\\sim\s*([0-9])\s*", prediction)
+    if not match:
+        return prediction
+
+    _, components = _ink_components(image)
+    if len(components) != 2:
+        return prediction
+
+    left, right = sorted(components, key=lambda component: component[0])
+    left_width, left_height = left[2] - left[0], left[3] - left[1]
+    right_width, right_height = right[2] - right[0], right[3] - right[1]
+    height = max(left_height, right_height)
+    left_center_y = (left[1] + left[3]) / 2
+    right_center_y = (right[1] + right[3]) / 2
+    if (
+        min(left_height, right_height) < height * 0.6
+        or max(left_width, right_width) > height * 1.6
+        or abs(left_center_y - right_center_y) > height * 0.5
+        or right[0] - left[2] > height * 0.25
+    ):
+        return prediction
+    return f"{match.group(1)}{match.group(2)}"
 
 
 def _predict_math(image: Image.Image) -> str:
