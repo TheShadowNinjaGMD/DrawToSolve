@@ -801,4 +801,5 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
     )
 
 if __name__ == "__main__":
+    print('Buy us a coffee! Star or spons0r this project on github, it helps out a lot! :)')
     demo.launch()

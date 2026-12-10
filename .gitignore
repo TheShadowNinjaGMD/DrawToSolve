@@ -7,9 +7,5 @@ data/
 models/
 .env
 .env.*
-*.env.example
-
-data/
-models/
-.env.example
-.vscode/settings.json
+!.env.example
+.vscode/
