@@ -748,11 +748,28 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         inputs=[canvas, expected_expression],
         outputs=[test_ocr_output, test_ocr_status],
     )
-    canvas.input(
+    shape_erase_event = canvas.input(
         fn=track_shape_erasing,
         inputs=[canvas, eraser_behavior, previous_canvas],
         outputs=[canvas, previous_canvas],
         show_progress="hidden",
+        js="""(...args) => {
+            const eraser = document.querySelector('button[aria-label="Erase"]');
+            const selectedTool = eraser?.classList.contains("highlight") ? "Erase" : "Brush";
+            sessionStorage.setItem("draw-to-solve-active-tool", selectedTool);
+            return args.slice(0, 3);
+        }""",
+    )
+    shape_erase_event.then(
+        fn=None,
+        js="""() => {
+            const selectedTool = sessionStorage.getItem("draw-to-solve-active-tool");
+            const button = document.querySelector(`button[aria-label="${selectedTool}"]`);
+            if (button && !button.classList.contains("highlight")) {
+                button.click();
+            }
+            return [];
+        }""",
     )
     latex_out.change(
         fn=render_latex_preview,
