@@ -81,8 +81,12 @@ def _predict_math(image: Image.Image) -> str:
                     "text": (
                         "Formula Recognition: Transcribe the complete handwritten "
                         "mathematical expression into LaTeX. Preserve every digit and "
-                        "symbol. Use ^{...} for superscripts and _{...} for subscripts. "
-                        "Return only the expression."
+                        "symbol. Write adjacent digits as one number, even when their "
+                        "strokes touch; for example, a handwritten 6 followed by 7 is "
+                        "67, not 6\\sim 7. Only write \\sim when a distinct wavy "
+                        "relation symbol is clearly drawn between expressions. Use "
+                        "^{...} for superscripts and _{...} for subscripts. Return "
+                        "only the expression."
                     ),
                 },
             ],
