@@ -1,0 +1,401 @@
+image,text
+images/val/00000.png,\frac{\partial\psi}{\partial t}=P\psi
+images/val/00001.png,C_{0}=D/V_{blood}
+images/val/00002.png,e^{2}/\hbar c\approx1/137
+images/val/00003.png,"nassoc(S,\overline{S})"
+images/val/00004.png,Eq.1\frac{dV}{dx}=w
+images/val/00005.png,\underline{r}
+images/val/00006.png,\hat{K}_{G}
+images/val/00007.png,\int_{0}^{1}f(r)g(r)rdr
+images/val/00008.png,\sigma_{b}=P\cdot\hat{n}_{out}
+images/val/00009.png,W_{i}^{*}=\frac{Rgq_{bi}}{F_{i}u*^{3}}
+images/val/00010.png,z\rightarrow-z^{5}+z_{0}
+images/val/00011.png,1/(d_{i}d_{j})^{1/2}
+images/val/00012.png,t_{r}^{\prime}=t-\frac{1}{c}|r-r^{\prime}|
+images/val/00013.png,\frac{\partial h}{\partial z_{j}^{-}}
+images/val/00014.png,{j^{\lambda}}^{y}
+images/val/00015.png,R_{i}\rightarrow R=\prod R_{i}
+images/val/00016.png,\int_{0}^{1}\phi(p)dp=1
+images/val/00017.png,"H(x)=1_{(0,\infty)}(x)"
+images/val/00018.png,\tilde{x}_{0}
+images/val/00019.png,\sqrt{n}/ln(\sqrt{n})
+images/val/00020.png,a^{\prime}=\lambda_{1}a+\lambda_{2}b
+images/val/00021.png,\lambda=\mu_{1}^{2}+\cdot\cdot\cdot+\mu_{k}^{2}
+images/val/00022.png,\int_{0}^{t}Z_{s}ds
+images/val/00023.png,D_{X}(p+tA)=0
+images/val/00024.png,\Delta T=\dot{Q}R
+images/val/00025.png,H_{1}(G;Z)=0
+images/val/00026.png,\prod_{i=0}^{k-1}(x-i)^{n}
+images/val/00027.png,V(r)=\frac{1}{2}m_{0}\omega^{2}r^{2}
+images/val/00028.png,Z_{L}=R_{L}(\omega)+jX_{L}(\omega)
+images/val/00029.png,\partial_{t}L=\frac{1}{2}\nabla^{2}L
+images/val/00030.png,\hat{r}\cdot\hat{e}_{3}
+images/val/00031.png,"c_{1},c_{2},...\in k"
+images/val/00032.png,\overline{op_{1}}^{\prime}
+images/val/00033.png,A=(a_{ij})
+images/val/00034.png,\varphi\vdash\neg\psi
+images/val/00035.png,\sqrt{n}/ln(\sqrt{n})
+images/val/00036.png,"A=\{A_{ij}\}_{i,j=0}^{p-1}"
+images/val/00037.png,C=\frac{6000}{200-2x}
+images/val/00038.png,\frac{\partial W}{\partial t}=F_{E}\cdot v
+images/val/00039.png,A=(\begin{matrix}1&-2\\ 1&-1\end{matrix})
+images/val/00040.png,(\begin{matrix}4\\ 2\end{matrix})
+images/val/00041.png,\frac{x}{2\pi}=\frac{y}{2\pi r}=
+images/val/00042.png,F(r)=-\frac{k}{r^{3}}
+images/val/00043.png,\lambda_{2}=3-\sqrt{5}
+images/val/00044.png,\tilde{Q}
+images/val/00045.png,GH^{\top}=P-P=0
+images/val/00046.png,-s
+images/val/00047.png,\sqrt{-7}
+images/val/00048.png,x=y=\frac{i}{\sqrt{2}}
+images/val/00049.png,\frac{\partial u}{\partial t}=0
+images/val/00050.png,G=\int_{0}^{T}k(t)x(t)dt
+images/val/00051.png,(\begin{matrix}2n-2\\ n-2\end{matrix})
+images/val/00052.png,tr\{\begin{matrix}4\\ 3\end{matrix}\}
+images/val/00053.png,\sqrt{-1}
+images/val/00054.png,n=(\begin{matrix}2k-1\\ k\end{matrix})
+images/val/00055.png,E^{2}=p\cdot p+{m_{0}}^{2}
+images/val/00056.png,\sqrt{i}
+images/val/00057.png,I_{F}(f)
+images/val/00058.png,\dot{\varphi}^{2}+\dot{\psi}^{2}=1
+images/val/00059.png,"\hat{t},\hat{\omega}"
+images/val/00060.png,f(x)=|x|^{k+1}
+images/val/00061.png,(\begin{matrix}m\\ n\end{matrix})
+images/val/00062.png,"[a_{j},a_{k}^{*}]=\delta_{j,k}"
+images/val/00063.png,"f(g^{a}h^{c},g^{b}h^{d},\tau)"
+images/val/00064.png,\{\tilde{e}_{k}\}
+images/val/00065.png,(2^{r}+1)|(2^{k}+1)
+images/val/00066.png,\rho^{\prime\prime}=\sum_{n}P_{n}\rho P_{n}
+images/val/00067.png,\int_{a}^{b}f(x)dx
+images/val/00068.png,\mathbb{O}
+images/val/00069.png,R^{(3)}=h^{ij}R_{ij}^{(3)}
+images/val/00070.png,E_{c}=\frac{V_{m}}{E_{m}}+\frac{V_{f}}{E_{f}}
+images/val/00071.png,(\begin{matrix}m-1\\ k-1\end{matrix})/(\begin{matrix}N\\ k\end{matrix})
+images/val/00072.png,Ra_{x}^{*}=\frac{g\beta q_{o}^{\prime\prime}}{\nu\alpha k}x^{4}
+images/val/00073.png,\hat{f}(t)
+images/val/00074.png,"y=\frac{1}{2}laea_{y}(\frac{\lambda}{2},\varphi)"
+images/val/00075.png,A\Rightarrow_{amb}^{*}B
+images/val/00076.png,(-b+\sqrt{b^{2}-4c})/2
+images/val/00077.png,(\frac{x_{i}-\overline{x}}{s_{x}})
+images/val/00078.png,(b-a)e^{n(f(x_{0})-\eta)}
+images/val/00079.png,\gamma_{\chi}^{\mu}
+images/val/00080.png,\frac{dy}{dx}=x+y
+images/val/00081.png,\sum c(S_{i})\cdot x_{i}\le B
+images/val/00082.png,M
+images/val/00083.png,L=10\cdot0.5=5
+images/val/00084.png,\tilde{E}_{i}^{3}
+images/val/00085.png,(U_{\alpha})_{\alpha\in A_{n}}
+images/val/00086.png,\tilde{O}(log(n)^{10.5})
+images/val/00087.png,D_{(j_{u})}
+images/val/00088.png,\tilde{D}_{4}
+images/val/00089.png,e^{-\beta\hat{H}}
+images/val/00090.png,S=\int Ldt
+images/val/00091.png,\sum(\overline{X}-X_{i})=0
+images/val/00092.png,\frac{dy}{y}=-f(t)dt
+images/val/00093.png,M=\frac{m}{\sqrt{1-v^{2}/c^{2}}}
+images/val/00094.png,\frac{f_{r}}{f_{s}}=\frac{v_{r}\cdot x}{v_{s}\cdot x}
+images/val/00095.png,C_{1}:=\{z:|z|=r_{1}\}
+images/val/00096.png,"\hat{\Sigma}_{/j,/j}"
+images/val/00097.png,(A\times B)^{\sigma}
+images/val/00098.png,y=20+3\epsilon_{4}+4\epsilon_{8}
+images/val/00099.png,\lambda(y_{i})<C
+images/val/00100.png,|\frac{y_{1}+y_{2}}{2}-x|^{2}\ge\delta^{2}
+images/val/00101.png,|\overline{BL}|=\frac{\pi}{2}r
+images/val/00102.png,[\begin{matrix}2&2&4\\ 3&5\\ 6&6\\ 8\end{matrix}]
+images/val/00103.png,r=\sqrt{\frac{A}{\pi}}
+images/val/00104.png,"(\eta,\sigma)\in P_{1}\times\Sigma"
+images/val/00105.png,H_{1}(T^{2};Z_{2})
+images/val/00106.png,\mathbb{O}
+images/val/00107.png,\tilde{g}_{33}
+images/val/00108.png,\int_{E}|f|<\epsilon
+images/val/00109.png,[0]=\emptyset
+images/val/00110.png,=\frac{1}{(1+z)^{2}}
+images/val/00111.png,(\begin{matrix}n+1\\ 3\end{matrix})+1
+images/val/00112.png,\{\begin{matrix}3\\ 5/2\end{matrix}\}
+images/val/00113.png,\frac{\partial^{2}z}{\partial t^{2}}
+images/val/00114.png,\int_{0}^{\infty}e^{ax}cosxdx
+images/val/00115.png,\tilde{s}_{i}
+images/val/00116.png,[\begin{matrix}a&b\\ c&d\\ \end{matrix}]
+images/val/00117.png,(\begin{matrix}n\\ q\end{matrix})
+images/val/00118.png,Y^{l}=Y_{1:ymid}
+images/val/00119.png,\tilde{Y}
+images/val/00120.png,"2^{m},2^{m},1"
+images/val/00121.png,tan\theta=\frac{|v|^{2}}{|g|r}
+images/val/00122.png,\tilde{f}(k)
+images/val/00123.png,\tilde{E}^{a}
+images/val/00124.png,E[(X-\mu_{X})^{2}]
+images/val/00125.png,[x_{w}y_{w}z_{w}1]^{T}
+images/val/00126.png,"x,x-20"
+images/val/00127.png,-\sqrt{x}
+images/val/00128.png,\tilde{q}
+images/val/00129.png,\overline{R_{F}}
+images/val/00130.png,(\begin{matrix}n+1\\ k\end{matrix})
+images/val/00131.png,\int_{-2}^{6}\frac{dx}{x}
+images/val/00132.png,E_{i}\frac{x^{i}}{i!}
+images/val/00133.png,(\begin{matrix}p\\ r\end{matrix})
+images/val/00134.png,O(kn+1.274^{k})
+images/val/00135.png,\frac{d^{2}u}{dy^{2}}=\frac{1}{\mu}\frac{dp}{dx}
+images/val/00136.png,(\begin{matrix}1&0\\ 1&-1\end{matrix})
+images/val/00137.png,O((n+r)log(n))
+images/val/00138.png,0.5<\frac{a}{L}<2
+images/val/00139.png,\frac{dy}{dx}-y=x
+images/val/00140.png,\hat{e}
+images/val/00141.png,"f(D^{\prime},r,w^{\prime})"
+images/val/00142.png,c(k)=(\begin{matrix}2k\\ k\end{matrix})
+images/val/00143.png,I(\theta)=p_{i}(\theta)q_{i}(\theta)
+images/val/00144.png,(\begin{matrix}7\\ 3\end{matrix})=35
+images/val/00145.png,h(r)=r^{2}\cdot loglog\frac{1}{r}
+images/val/00146.png,\tilde{Z}_{0}
+images/val/00147.png,X=[\begin{matrix}w+ix\\ y+iz\end{matrix}]
+images/val/00148.png,\overline{\omega}=exp(-i2\pi/3)
+images/val/00149.png,\frac{\partial\rho}{\partial t}+\nabla\cdot(\rho v)=0
+images/val/00150.png,"lim_{i\rightarrow\infty}c_{i}T_{a,r_{i}\#}\mu=\nu"
+images/val/00151.png,P_{avg}=\frac{1}{2}R_{a}I_{\circ}^{2}
+images/val/00152.png,F(n):=n!
+images/val/00153.png,[\begin{matrix}a\\ b\\ c\end{matrix}]
+images/val/00154.png,\hat{K}_{G}
+images/val/00155.png,\sum_{j=0}^{n}(-1)^{j}(\begin{matrix}n\\ j\end{matrix})P(j)=0
+images/val/00156.png,x=y=\frac{i}{\sqrt{2}}
+images/val/00157.png,"\hat{y}\in\{-1,1\}"
+images/val/00158.png,GF(q)^{n}
+images/val/00159.png,(\begin{matrix}a&b/2\\ b/2&c\end{matrix})
+images/val/00160.png,s\{\begin{matrix}5\\ 4\end{matrix}\}
+images/val/00161.png,\underline{x}(t)
+images/val/00162.png,"[0,"
+images/val/00163.png,(\begin{matrix}6\\ 2\end{matrix})(\begin{matrix}43\\ 4\end{matrix})
+images/val/00164.png,"j=1,2,\cdot\cdot\cdot,k-1"
+images/val/00165.png,\overline{op_{1}}^{\prime}=\overline{op_{1}^{\prime}}
+images/val/00166.png,s\notin T
+images/val/00167.png,0\le f(\vec{R})\le1
+images/val/00168.png,E=\sum_{n=-\infty}^{\infty}e[n]^{2}
+images/val/00169.png,\int_{a}^{b}[f(x)-g(x)]dx
+images/val/00170.png,\{\hat{f}_{n}\}_{n=1}^{\infty}
+images/val/00171.png,"x\mapsto\{\langle e_{k},x\rangle\}_{k\in N}"
+images/val/00172.png,\int\Psi\Psi^{*}dV=N_{s}
+images/val/00173.png,\prod_{i=1}^{4}i=24
+images/val/00174.png,"(X,Y,Z,aZ^{4})"
+images/val/00175.png,s\{\begin{matrix}4\\ 3\end{matrix}\}
+images/val/00176.png,R_{1}R_{3}=\frac{R_{a}R_{b}^{2}R_{c}}{R_{T}^{2}}
+images/val/00177.png,"\tilde{P}(X_{1},...,X_{n-1})"
+images/val/00178.png,D:\phi\mapsto\frac{1}{i}\phi^{\prime}
+images/val/00179.png,\prod_{k=1}^{n}f(k)
+images/val/00180.png,\sqrt{x}/lnx
+images/val/00181.png,y
+images/val/00182.png,S_{k}=(\begin{matrix}m\\ k\end{matrix})\frac{(m-k)!}{m!}=\frac{1}{k!}
+images/val/00183.png,angle(x_{1}):=\theta
+images/val/00184.png,x_{0}\in M(t_{0})
+images/val/00185.png,E_{n}=\hbar\omega(n+\frac{1}{2})
+images/val/00186.png,(Pf)^{\wedge}=Q\hat{f}
+images/val/00187.png,\sqrt{x}
+images/val/00188.png,\tilde{B}_{3}
+images/val/00189.png,x\notin N
+images/val/00190.png,\overline{K_{q}}
+images/val/00191.png,[\begin{matrix}0&1\\ 1&0\end{matrix}]
+images/val/00192.png,"(d,(\begin{matrix}d+1\\ 2\end{matrix}))"
+images/val/00193.png,x_{0}=\frac{S^{2}-1}{S^{2}+1}
+images/val/00194.png,x=\pm\sqrt[m]{a^{n}}
+images/val/00195.png,"y=\frac{1}{2}laea_{y}(\frac{\lambda}{2},\varphi)"
+images/val/00196.png,M=(\begin{matrix}-i&i\\ exp(it)&exp(-it)\end{matrix})
+images/val/00197.png,(\begin{matrix}0&1\\ -1&0\end{matrix})
+images/val/00198.png,\frac{d\mu}{dn}
+images/val/00199.png,I_{2}=\int f(\theta)d^{3}x
+images/val/00200.png,s\notin
+images/val/00201.png,\hat{f}(x)
+images/val/00202.png,h(x)|x^{N}-1
+images/val/00203.png,L=n_{l}-n_{\overline{l}}
+images/val/00204.png,z(n;t)=O(n^{2-1/t})
+images/val/00205.png,\frac{p}{q}\cdot\pi^{2m}
+images/val/00206.png,\int x^{k}d\mu(x)=m_{k}
+images/val/00207.png,\int_{0}^{T}\lambda(t)dt=1
+images/val/00208.png,"\delta(\omega\cdot x_{1,2})"
+images/val/00209.png,\frac{dy}{dx}=0
+images/val/00210.png,T_{n}n!=n^{n-2}n!
+images/val/00211.png,"\{X_{i},X_{j}\}\notin E"
+images/val/00212.png,lim\frac{x}{y}=\frac{limx}{limy}
+images/val/00213.png,"C(C^{m},C^{n\times n})=0"
+images/val/00214.png,p_{n}\#=\prod_{k=1}^{n}p_{k}
+images/val/00215.png,\lambda_{1}=(\begin{matrix}0&1&0\\ 1&0&0\\ 0&0&0\end{matrix})
+images/val/00216.png,"h(G,U_{L})=[L:K]"
+images/val/00217.png,\int\int_{X}\int_{Y}^{Z}
+images/val/00218.png,(\begin{matrix}c_{i}\\ i\end{matrix})
+images/val/00219.png,\sum_{i=n}^{m}\frac{(\begin{matrix}i\\ n\end{matrix})}{2^{i}}
+images/val/00220.png,(F^{+})_{+}
+images/val/00221.png,[\begin{matrix}0\\ 1\end{matrix}]
+images/val/00222.png,\hat{\nu}_{i}
+images/val/00223.png,10^{-12}W/\sqrt{Hz}
+images/val/00224.png,X_{n}=M^{n}X_{0}
+images/val/00225.png,H(e^{i\omega})
+images/val/00226.png,v_{y}\sqrt{v_{x}^{2}+v_{y}^{2}}
+images/val/00227.png,O(|\Omega|k^{2}log(1/\epsilon))
+images/val/00228.png,"\{0,1,-1\}"
+images/val/00229.png,E_{p}=k_{B}T
+images/val/00230.png,c(1-\frac{r_{S}}{r})
+images/val/00231.png,\Delta_{0}logf=-Kf^{2}
+images/val/00232.png,\hat{L}
+images/val/00233.png,P^{-1}FP
+images/val/00234.png,M=[\begin{matrix}m_{1}&0\\ 0&m_{2}\end{matrix}]
+images/val/00235.png,[\begin{matrix}x&0\\ 0&y\\ \end{matrix}]
+images/val/00236.png,E\cap\overline{E}=\Delta\otimes C
+images/val/00237.png,"F[X,Y]/(XY)"
+images/val/00238.png,\tilde{M}=M//G
+images/val/00239.png,\int_{a}^{b}f(x)dx
+images/val/00240.png,S=\int Ldx_{3}
+images/val/00241.png,Ff\in L^{1}(R^{n})
+images/val/00242.png,(\begin{matrix}n\\ c\end{matrix})
+images/val/00243.png,g_{kl}=2\chi\Delta n\overline{n}
+images/val/00244.png,y=a\frac{d-c}{a-b}+c
+images/val/00245.png,[\frac{\alpha}{\pi}]=[\frac{\alpha}{\theta}]
+images/val/00246.png,Dir(\alpha/K\cdot1_{K})
+images/val/00247.png,\int Ldt
+images/val/00248.png,d_{e}(x_{e}+1)
+images/val/00249.png,\{\begin{matrix}3\\ 3\end{matrix}\}
+images/val/00250.png,\Delta E^{tot}=Q+W
+images/val/00251.png,d_{e}(x_{e}+1)
+images/val/00252.png,|z|=\sqrt{a^{2}+b^{2}}
+images/val/00253.png,4\sigma/\sqrt{n}=W
+images/val/00254.png,[\begin{matrix}b/d&p\\ c/d&q\end{matrix}]
+images/val/00255.png,dm=(\frac{dy}{L})m
+images/val/00256.png,"A_{\epsilon}^{n}(X,Y)"
+images/val/00257.png,\mu y=\int\mu q(x)dx
+images/val/00258.png,D_{p}^{1}
+images/val/00259.png,P(X<a)=0.98
+images/val/00260.png,\hat{P}
+images/val/00261.png,|\epsilon_{n+1}|\le M{\epsilon_{n}}^{2}
+images/val/00262.png,P=\frac{E}{t}=\frac{1}{2}A\rho v^{3}
+images/val/00263.png,A=\frac{M}{\rho}\frac{n^{2}-1}{n^{2}+2}
+images/val/00264.png,"\int f(x,y)dx"
+images/val/00265.png,x\mapsto xcos(2\pi x)+1
+images/val/00266.png,E=\gamma_{(u)}m_{0}c^{2}
+images/val/00267.png,\frac{dh}{dt}=0
+images/val/00268.png,\int_{1}^{3}(27-x^{3})dx
+images/val/00269.png,\int_{S}1dS
+images/val/00270.png,\omega=\frac{d\theta}{dt}=\frac{v}{r}
+images/val/00271.png,"\tilde{E}=\Gamma(-,E)"
+images/val/00272.png,f_{\alpha}(x)=-f_{\alpha}(\tilde{x})
+images/val/00273.png,\sqrt{\theta}
+images/val/00274.png,\psi
+images/val/00275.png,"n^{1/h}\le|B\cap[1,n]|"
+images/val/00276.png,\int_{\mathbb{R}}f(x-y)g(y)dy
+images/val/00277.png,1-2-3
+images/val/00278.png,\sum_{n=0}^{N}(\begin{matrix}N\\ n\end{matrix})^{2}=(\begin{matrix}2N\\ N\end{matrix})
+images/val/00279.png,\chi_{imp}=\frac{C}{T+\theta}
+images/val/00280.png,\frac{b_{2}-1}{b_{1}b_{2}}=\frac{1}{b_{1}}-\frac{1}{b_{1}b_{2}}
+images/val/00281.png,K=\int|\kappa|ds
+images/val/00282.png,\int_{d}^{\infty}e^{f(x)}dx
+images/val/00283.png,e(k)=\hat{x}(k)-x(k)
+images/val/00284.png,P=\{P_{\theta}|\theta\in\Theta\}
+images/val/00285.png,I=\int xcos(x)dx
+images/val/00286.png,"dn(M,z)/dM"
+images/val/00287.png,\frac{4}{12}\times\frac{23}{12}=0.63\dot{8}ft^{2}
+images/val/00288.png,\tilde{B}_{5}
+images/val/00289.png,M=[\begin{matrix}a&b-a\\ 0&b\end{matrix}]
+images/val/00290.png,"\hat{y}\in\{-1,1\}"
+images/val/00291.png,\hat{H}=\hat{H}(\hat{P})
+images/val/00292.png,F=P-\frac{\partial V}{\partial r}
+images/val/00293.png,\sum_{L}L^{2}4^{-2L}e^{-4\beta L}
+images/val/00294.png,30<\epsilon_{r}<50
+images/val/00295.png,"FX/SO(1,3)\rightarrow X"
+images/val/00296.png,\frac{\partial q^{i}}{\partial x_{j}}
+images/val/00297.png,\tilde{t}_{i}
+images/val/00298.png,Ra=\{ra|r\in R\}
+images/val/00299.png,\tilde{u}(x)
+images/val/00300.png,value=\lambda v.(\lambda h.hv)
+images/val/00301.png,\sqrt{(}t)
+images/val/00302.png,\prod_{i=n-r+1}^{n}i
+images/val/00303.png,\tilde{G}_{n}
+images/val/00304.png,\frac{df}{dz}=g
+images/val/00305.png,f=\tilde{f}i
+images/val/00306.png,"E_{p,m}=\frac{1}{2}LI^{2}"
+images/val/00307.png,(C-R)
+images/val/00308.png,i\notin x
+images/val/00309.png,\sqrt{0}
+images/val/00310.png,T^{*}=\frac{(T-T_{o})}{(T_{s}-T_{o})}
+images/val/00311.png,T(p)=\frac{1-z_{a}}{1+z_{a}}
+images/val/00312.png,\tilde{\chi}
+images/val/00313.png,\int cos^{2}xdx
+images/val/00314.png,O()
+images/val/00315.png,\sqrt{T}
+images/val/00316.png,B^{\prime}\in(\begin{matrix}C\\ B\end{matrix})
+images/val/00317.png,\Omega=\rho+i\tilde{\rho}(\rho)
+images/val/00318.png,m(A)=\int_{A}Xdn
+images/val/00319.png,Q(\sqrt{13})
+images/val/00320.png,C(\vec{N})
+images/val/00321.png,ss\{\begin{matrix}2\\ 4\end{matrix}\}
+images/val/00322.png,C_{\tilde{Y}}
+images/val/00323.png,\{(-1)^{\pi}\}
+images/val/00324.png,\frac{\partial}{\partial\theta}
+images/val/00325.png,"\{1,2,3\}\notin\{1,2,3\}"
+images/val/00326.png,\mu_{0}\epsilon_{0}=1/c^{2}
+images/val/00327.png,u=2\sqrt{-\frac{p}{3}}
+images/val/00328.png,\frac{\partial}{\partial z}P_{c}^{p}(z_{0})
+images/val/00329.png,\frac{1}{2}v^{2}=U(x)
+images/val/00330.png,\tilde{D}_{6}
+images/val/00331.png,\int_{t-r}^{t}E(t^{\prime})dt
+images/val/00332.png,AI_{T}=100\times\frac{d}{n}
+images/val/00333.png,\int_{0}^{t}Z_{s}ds
+images/val/00334.png,(A^{T}A)^{-1}=Q
+images/val/00335.png,hr\{\begin{matrix}p\\ q\end{matrix}\}
+images/val/00336.png,\int_{c}^{d}f(x)dx
+images/val/00337.png,"[\gamma^{\mu},\gamma^{\nu}]_{+}=2g^{\mu\nu}"
+images/val/00338.png,j_{(z_{v})}
+images/val/00339.png,\gamma_{nl}|A|^{2}A
+images/val/00340.png,\prod_{n}(z-c_{n})
+images/val/00341.png,\tilde{\pi}
+images/val/00342.png,Q(\theta^{(t)}|\theta^{(t)})
+images/val/00343.png,(I+2^{-n}M)^{2^{n}}
+images/val/00344.png,\int_{0}^{3}|x^{2}-4|dx
+images/val/00345.png,\tilde{L}
+images/val/00346.png,\underline{\underline{K}}=\underline{\underline{A^{T}KA}}
+images/val/00347.png,-\vec{\omega}\times\vec{R}
+images/val/00348.png,\int_{1}^{3}(27-x^{3})dx
+images/val/00349.png,Ff\in L^{1}(R^{n})
+images/val/00350.png,"\mu_{G}(H_{1},H_{2})=(-1)^{k}p^{(\begin{matrix}k\\ 2\end{matrix})}"
+images/val/00351.png,f(t)\in P^{(m)}(A_{0})
+images/val/00352.png,2cos(\frac{2\pi}{7})
+images/val/00353.png,"(y^{\prime},x^{\prime})\sim(y,x)"
+images/val/00354.png,x^{a}lnx=\frac{lnx}{x^{-a}}
+images/val/00355.png,\frac{dx}{du}du
+images/val/00356.png,\overline{D}
+images/val/00357.png,4.\overline{2}
+images/val/00358.png,\overline{OP_{i}}
+images/val/00359.png,\overline{y}^{n}\notin q
+images/val/00360.png,2^{2^{\aleph_{0}}}
+images/val/00361.png,(M+1)M^{N+1}
+images/val/00362.png,\prod_{i\in I}S_{i}
+images/val/00363.png,\epsilon_{\circ}=8.85\times10^{-12}F/m
+images/val/00364.png,Th_{\Pi_{2}^{0}}(N)
+images/val/00365.png,\frac{\epsilon_{x}}{\beta_{x}}+\frac{\epsilon_{y}}{\beta_{y}}+\eta_{s}\frac{\epsilon_{z}}{\beta_{z}}
+images/val/00366.png,\overline{f}=[\begin{matrix}u\\ -v\end{matrix}]
+images/val/00367.png,"g^{(2)}(r_{1},r_{2})"
+images/val/00368.png,\int_{0}^{t}Z_{s}ds
+images/val/00369.png,f(k;\lambda)=\frac{\lambda^{k}e^{-\lambda}}{k!}
+images/val/00370.png,1+X(1-YX)^{-1}Y
+images/val/00371.png,\hat{y}_{i}
+images/val/00372.png,a=\frac{2}{ln(10)}
+images/val/00373.png,\sqrt{e}
+images/val/00374.png,{M^{\sigma}}^{\delta}
+images/val/00375.png,L=n_{l}-n_{\overline{l}}
+images/val/00376.png,Res(f^{\prime}/f)=m
+images/val/00377.png,y(x)=\int g(x)dx
+images/val/00378.png,c=\frac{|r-r^{\prime}|}{t-t^{\prime}}
+images/val/00379.png,P(T|F)=\frac{P(T)}{P(F)}
+images/val/00380.png,[\begin{matrix}p&t\\ q&u\end{matrix}]
+images/val/00381.png,"(q+1,q-1)"
+images/val/00382.png,A_{f}=\langle f|P\rangle
+images/val/00383.png,(v^{\prime}-1)^{m}=v^{k}
+images/val/00384.png,p(\cdot;\theta+\Delta)
+images/val/00385.png,"\langle W^{\prime},R^{\prime},\Vdash^{\prime}\rangle"
+images/val/00386.png,\prod_{i=a}^{b}f(i)
+images/val/00387.png,t_{1}s_{2}\overline{t_{1}s_{2}}^{-1}=(123)
+images/val/00388.png,(\begin{matrix}4\\ 7\end{matrix})
+images/val/00389.png,\int_{0}^{1}-ln(x)f(x)dx
+images/val/00390.png,f_{\xi}(x)=\langle\xi|\pi(x)\xi\rangle
+images/val/00391.png,\int\frac{dy}{y}
+images/val/00392.png,O(n^{log_{2}3})
+images/val/00393.png,(\begin{matrix}1&2\\ 2&4\end{matrix})
+images/val/00394.png,e=\sqrt{h^{2}+(a-b)^{2}}
+images/val/00395.png,\hat{\zeta}_{0}(\omega)
+images/val/00396.png,"0,c_{i},-c_{i},c_{i}^{*}"
+images/val/00397.png,\varphi
+images/val/00398.png,P_{max}=\frac{1}{4}p_{max}Q_{max}
+images/val/00399.png,[\begin{matrix}x&=&p\\ y&=&p\end{matrix}]
