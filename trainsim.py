@@ -138,4 +138,5 @@ Enter the code shown here as the label for what you draw.
 
 
 if __name__ == "__main__":
+    print('hi')
     main()
