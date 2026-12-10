@@ -16,7 +16,7 @@ Handwritten math recognition uses [GLM-OCR](https://huggingface.co/zai-org/GLM-O
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
 
-Use the **Test OCR** panel to compare a drawing with expected LaTeX without solving it. The recognizer handles superscripts (`^{...}`) and subscripts (`_{...}`), but handwriting recognition is not guaranteed to be perfect.
+Use the **Test OCR** panel to compare a drawing with expected LaTeX without solving it. The recognizer handles superscripts (`^{...}`), subscripts (`_{...}`), and common OCR confusions such as `|`/`1` and `z`/`2`, but handwriting recognition is not guaranteed to be perfect. Select **Shape** eraser behavior, then use the canvas eraser to remove an entire connected mark by touching it. The draw tool remains selected until you manually choose another toolbar tool.
 
 ## Fine-tuning the OCR model
 

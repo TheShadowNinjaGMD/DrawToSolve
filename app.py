@@ -36,6 +36,12 @@ def recognize_math(image: Image.Image) -> str:
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^\\mathrm\{Z\}\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
+    prediction = re.sub(r"(?<![A-Za-z\\{])[Zz](?![A-Za-z}])", "2", prediction)
+    if re.fullmatch(r"\s*(?:\||\\(?:l|r)?vert|\\mid)\s*", prediction):
+        return "1"
+    prediction = re.sub(r"(?<![A-Za-z\\{])[Zz](?![A-Za-z}])", "2", prediction)
+    if re.fullmatch(r"\s*(?:\||\\(?:l|r)?vert|\\mid)\s*", prediction):
+        return "1"
     vertical_mark = r"(?:1|\||\\(?:l|r)?vert)"
     if re.fullmatch(
         rf"\s*(?:\+\s*{vertical_mark}|{vertical_mark}\s*\+\s*{vertical_mark})\s*",
@@ -372,8 +378,7 @@ def _correct_misdrawn_one_plus_one(image: Image.Image) -> Image.Image | None:
     return corrected
 
 
-def preprocess_canvas(sketch_data):
-    """Extracts the composite drawing from Gradio's Sketchpad and adds a white background."""
+def _canvas_rgb(sketch_data: Any) -> np.ndarray | None:
     if sketch_data is None:
         return None
     img = sketch_data.get("composite") if isinstance(sketch_data, dict) else sketch_data
@@ -382,9 +387,67 @@ def preprocess_canvas(sketch_data):
 
     pil_img = Image.fromarray(img).convert("RGBA")
     white_bg = Image.new("RGBA", pil_img.size, "WHITE")
-    composited = Image.alpha_composite(white_bg, pil_img).convert("RGB")
-    normalized = np.min(np.asarray(composited), axis=2).astype(np.uint8)
+    return np.asarray(Image.alpha_composite(white_bg, pil_img).convert("RGB"))
+
+
+def preprocess_canvas(sketch_data):
+    """Extracts the composite drawing from Gradio's Sketchpad and adds a white background."""
+    composited = _canvas_rgb(sketch_data)
+    if composited is None:
+        return None
+
+    normalized = np.min(composited, axis=2).astype(np.uint8)
     return Image.fromarray(normalized).convert("RGB")
+
+
+def _erase_touched_shapes(previous_canvas: Any, current_canvas: Any) -> dict[str, Any] | None:
+    previous_rgb = _canvas_rgb(previous_canvas)
+    current_rgb = _canvas_rgb(current_canvas)
+    if previous_rgb is None or current_rgb is None or previous_rgb.shape != current_rgb.shape:
+        return None
+
+    previous_ink = np.min(previous_rgb, axis=2) < 245
+    current_ink = np.min(current_rgb, axis=2) < 245
+    removed_ink = previous_ink & ~current_ink
+    if not removed_ink.any():
+        return None
+
+    visited = np.zeros_like(previous_ink)
+    result = current_rgb.copy()
+    height, width = previous_ink.shape
+    for y, x in zip(*np.nonzero(removed_ink)):
+        if visited[y, x]:
+            continue
+        visited[y, x] = True
+        pending = deque([(int(y), int(x))])
+        shape_pixels = []
+        while pending:
+            current_y, current_x = pending.pop()
+            shape_pixels.append((current_y, current_x))
+            for neighbor_y in range(max(0, current_y - 1), min(height, current_y + 2)):
+                for neighbor_x in range(max(0, current_x - 1), min(width, current_x + 2)):
+                    if previous_ink[neighbor_y, neighbor_x] and not visited[neighbor_y, neighbor_x]:
+                        visited[neighbor_y, neighbor_x] = True
+                        pending.append((neighbor_y, neighbor_x))
+        shape_y, shape_x = zip(*shape_pixels)
+        result[shape_y, shape_x] = 255
+
+    background = np.full_like(result, 255)
+    layer = np.dstack((result, np.full(result.shape[:2], 255, dtype=np.uint8)))
+    return {"background": background, "layers": [layer], "composite": result}
+
+
+def track_shape_erasing(sketch_data: Any, eraser_behavior: str, previous_canvas: Any):
+    current_rgb = _canvas_rgb(sketch_data)
+    if current_rgb is None:
+        return gr.skip(), None
+
+    if eraser_behavior == "Shape" and previous_canvas is not None:
+        updated_canvas = _erase_touched_shapes(previous_canvas, current_rgb)
+        if updated_canvas is not None:
+            current_rgb = updated_canvas["composite"]
+            return updated_canvas, current_rgb
+    return gr.skip(), current_rgb
 
 
 def canvas_is_blank(image: Image.Image) -> bool:
@@ -632,8 +695,16 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
                     colors=["#000000", "#d32f2f", "#1976d2", "#388e3c", "#f57c00", "#7b1fa2"],
                     color_mode="defaults",
                 ),
+                eraser=gr.Eraser(default_size=12),
                 height=560,
             )
+            eraser_behavior = gr.Radio(
+                choices=["Brush", "Shape"],
+                value="Brush",
+                label="Eraser behavior",
+            )
+            previous_canvas = gr.State(None)
+            gr.Markdown("Draw starts selected and stays selected until you choose another toolbar tool. In Shape mode, select the toolbar eraser and touch any part of a connected mark to erase the whole mark.")
             mode_selector = gr.Radio(
                 choices=["Solve", "Detect Only", "Give Hint"],
                 value="Solve",
@@ -677,6 +748,12 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         inputs=[canvas, expected_expression],
         outputs=[test_ocr_output, test_ocr_status],
     )
+    canvas.input(
+        fn=track_shape_erasing,
+        inputs=[canvas, eraser_behavior, previous_canvas],
+        outputs=[canvas, previous_canvas],
+        show_progress="hidden",
+    )
     latex_out.change(
         fn=render_latex_preview,
         inputs=latex_out,
@@ -686,6 +763,24 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
         fn=clear_drawing_state,
         inputs=None,
         outputs=[latex_out, answer_out, hint_state, tex_file, txt_file, md_file],
+    )
+
+    demo.load(
+        fn=None,
+        js="""() => {
+            const selectBrush = () => {
+                const button = document.querySelector('button[aria-label="Brush"]');
+                if (!button) {
+                    setTimeout(selectBrush, 100);
+                    return;
+                }
+                if (!button.classList.contains("highlight")) {
+                    button.click();
+                }
+            };
+            selectBrush();
+            return [];
+        }""",
     )
 
 if __name__ == "__main__":
