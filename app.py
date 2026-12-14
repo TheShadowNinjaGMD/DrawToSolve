@@ -234,10 +234,23 @@ def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | Non
         return None
 
     ink, components = _ink_components(image)
-    if len(components) != 3:
+    groups: list[tuple[int, int, int, int, int]] = []
+    for component in sorted(components, key=lambda item: item[0]):
+        if groups and component[0] <= groups[-1][2] + 4:
+            previous = groups[-1]
+            groups[-1] = (
+                previous[0],
+                min(previous[1], component[1]),
+                max(previous[2], component[2]),
+                max(previous[3], component[3]),
+                previous[4] + component[4],
+            )
+        else:
+            groups.append(component)
+    if len(groups) != 3:
         return None
 
-    base, caret, exponent = sorted(components, key=lambda component: component[0])
+    base, caret, exponent = groups
     base_width = base[2] - base[0]
     caret_width = caret[2] - caret[0]
     exponent_width = exponent[2] - exponent[0]

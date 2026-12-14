@@ -96,6 +96,18 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value="9.19"):
             self.assertEqual(app.recognize_math(image), r"9^{9}")
 
+    def test_groups_disconnected_strokes_of_exponent_digit(self):
+        image = Image.new("RGB", (320, 220), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((50, 80, 125, 80, 75, 130, 50, 180, 125, 180), fill="black", width=6)
+        draw.line((150, 180, 180, 120), fill="black", width=6)
+        draw.line((180, 120, 210, 180), fill="black", width=6)
+        draw.line((240, 55, 275, 55, 275, 95), fill="black", width=6)
+        draw.line((275, 110, 275, 175), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="214"):
+            self.assertEqual(app.recognize_math(image), r"2^{4}")
+
     def test_does_not_convert_a_straight_one_to_a_caret(self):
         image = Image.new("RGB", (320, 220), "white")
         draw = ImageDraw.Draw(image)
