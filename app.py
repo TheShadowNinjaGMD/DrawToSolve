@@ -536,6 +536,12 @@ def solve_latex_expression(latex_str: str, mode: str):
     if mode == "Detect Only":
         return "Detection complete (Solve mode disabled).", "Draw any equation and select 'Solve' to evaluate it."
 
+    if _has_zero_denominator(latex_str):
+        hint = "This expression is undefined because it divides by zero."
+        if mode == "Give Hint":
+            return "Hidden in Hint Mode", hint
+        return "Undefined", hint
+
     try:
         # Handle equations with '=' vs standard expressions
         if "=" in latex_str:
@@ -582,6 +588,12 @@ def _parse_latex_expression(latex_str: str):
     mixed_number = re.compile(r"(?<![A-Za-z0-9])(\d+)\s*\\frac\{(\d+)\}\{(\d+)\}")
     normalized = mixed_number.sub(r"\1+\\frac{\2}{\3}", latex_str)
     return parse_latex(normalized)
+
+
+def _has_zero_denominator(latex_str: str) -> bool:
+    fraction_with_zero = re.search(r"\\(?:d?frac)\s*\{.*\}\s*\{\s*0\s*\}", latex_str)
+    division_by_zero = re.search(r"/\s*(?:\{\s*0\s*\}|\(\s*0\s*\)|0)(?!\d)", latex_str)
+    return fraction_with_zero is not None or division_by_zero is not None
 
 
 def format_latex_expression(latex_str: str) -> str:
@@ -648,7 +660,7 @@ def create_export_contents(latex_str: str, answer: str, mode: str) -> tuple[str,
         pass
 
     plain_content = plain_expression
-    if mode == "Solve" and not answer.startswith("Could not"):
+    if mode == "Solve" and answer != "Expression displayed; no result.":
         if "=" in latex_str:
             if not answer.startswith(("True ", "False ")):
                 plain_content = f"{plain_expression}\nSolution: {answer.replace('**', '^')}"

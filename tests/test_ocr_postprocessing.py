@@ -142,6 +142,8 @@ class SolveExpressionTests(unittest.TestCase):
 
         self.assertEqual(answer, "Expression displayed; no result.")
         self.assertIn("formatted preview is preserved", hint)
+        _, plain_content, _ = app.create_export_contents("+", answer, "Solve")
+        self.assertEqual(plain_content.strip(), "+")
 
 
 if __name__ == "__main__":
