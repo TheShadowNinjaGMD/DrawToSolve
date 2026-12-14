@@ -47,6 +47,9 @@ def recognize_math(image: Image.Image) -> str:
     prediction = re.sub(r"(?<![A-Za-z\\{])[Zz](?![A-Za-z}])", "2", prediction)
     if re.fullmatch(r"\s*(?:\||\\(?:l|r)?vert|\\mid)\s*", prediction):
         return "1"
+    caret_power = _correct_caret_superscript(image, prediction)
+    if caret_power is not None:
+        return caret_power
     vertical_mark = r"(?:1|\||\\(?:l|r)?vert)"
     if re.fullmatch(r"\s*\+\s*", prediction) or re.fullmatch(
         rf"\s*(?:\+\s*{vertical_mark}|{vertical_mark}\s*\+\s*{vertical_mark})\s*",
@@ -121,7 +124,10 @@ def _predict_math(image: Image.Image) -> str:
                         "\\div. A horizontal fraction bar with a zero above and below "
                         "is \\frac{0}{0}, not a percent sign. Write limit notation as "
                         "\\lim_{x\\to a} f(x), keeping the variable and target in the "
-                        "subscript. Return only the expression."
+                        "subscript. Preserve powers: group every raised digit to the "
+                        "right of a base in braces, for example, a raised 49 after 9 "
+                        "is 9^{49}. If a caret is drawn, treat it as the exponent "
+                        "marker, never as the digit 1. Return only the expression."
                     ),
                 },
             ],
@@ -220,6 +226,54 @@ def _recognize_zero_over_zero(image: Image.Image) -> str | None:
         return None
 
     return r"\frac{0}{0}"
+
+
+def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | None:
+    match = re.fullmatch(r"\s*([A-Za-z0-9])1([A-Za-z0-9])\s*", prediction)
+    if not match:
+        return None
+
+    ink, components = _ink_components(image)
+    if len(components) != 3:
+        return None
+
+    base, caret, exponent = sorted(components, key=lambda component: component[0])
+    if not (
+        base[2] < caret[0] < caret[2] < exponent[0]
+        and exponent[1] < base[1]
+        and _is_caret_stroke(ink, caret)
+    ):
+        return None
+    return f"{match.group(1)}^{{{match.group(2)}}}"
+
+
+def _is_caret_stroke(ink: np.ndarray, component: tuple[int, int, int, int, int]) -> bool:
+    x_min, y_min, x_max, y_max, _ = component
+    mark = ink[y_min:y_max, x_min:x_max]
+    height, width = mark.shape
+    if width < height * 0.2 or width > height * 1.4:
+        return False
+
+    top = mark[: max(1, height // 5)]
+    bottom = mark[height * 4 // 5 :]
+    top_x = np.nonzero(top)[1]
+    bottom_x = np.nonzero(bottom)[1]
+    if not top_x.size or not bottom_x.size:
+        return False
+
+    top_center = top_x.mean()
+    if width * 0.35 <= top_center <= width * 0.65:
+        return bool(bottom_x.min() < width * 0.3 and bottom_x.max() > width * 0.7)
+
+    middle_rows = mark[height // 3 : height * 2 // 3]
+    middle_x = np.nonzero(middle_rows)[1]
+    return (
+        top_center > width * 0.65
+        and bottom_x.min() < width * 0.3
+        and bottom_x.max() > width * 0.7
+        and middle_x.size > 0
+        and middle_x.mean() < top_center - width * 0.15
+    )
 
 
 def _recognize_one_plus_one(image: Image.Image) -> str | None:
@@ -763,7 +817,7 @@ def clear_drawing_state():
 # --- Gradio Interface (Member 2 UI Spec) ---
 with gr.Blocks(title="Draw-to-Detect Math Tool", fill_width=True) as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
-    gr.Markdown("Draw digits, operators, variables, roots, limits, and expressions with superscripts (`^`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
+    gr.Markdown("Draw digits, operators, variables, roots, limits, and expressions with superscripts (`^`, e.g. `9^4`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
 
     with gr.Row():
         with gr.Column(scale=2):

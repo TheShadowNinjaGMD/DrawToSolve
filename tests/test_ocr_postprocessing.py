@@ -68,6 +68,33 @@ class SpuriousDigitRelationTests(unittest.TestCase):
 
 
 class RecognitionFallbackTests(unittest.TestCase):
+    def test_preserves_model_recognized_superscript_latex(self):
+        image = Image.new("RGB", (200, 120), "white")
+
+        with patch.object(app, "_predict_math", return_value=r"9^{49}"):
+            self.assertEqual(app.recognize_math(image), r"9^{49}")
+
+    def test_corrects_caret_misread_as_one_between_base_and_exponent(self):
+        image = Image.new("RGB", (320, 220), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((55, 100, 55, 190), fill="black", width=6)
+        draw.line((120, 150, 175, 70), fill="black", width=6)
+        draw.line((175, 70, 180, 160), fill="black", width=6)
+        draw.line((240, 35, 240, 105), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="919"):
+            self.assertEqual(app.recognize_math(image), r"9^{9}")
+
+    def test_does_not_convert_a_straight_one_to_a_caret(self):
+        image = Image.new("RGB", (320, 220), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((55, 100, 55, 190), fill="black", width=6)
+        draw.line((150, 100, 150, 170), fill="black", width=6)
+        draw.line((240, 35, 240, 105), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="919"):
+            self.assertEqual(app.recognize_math(image), "919")
+
     def test_recovers_one_plus_one_when_model_only_detects_plus(self):
         image = Image.new("RGB", (400, 200), "white")
         draw = ImageDraw.Draw(image)
