@@ -631,7 +631,8 @@ def solve_latex_expression(latex_str: str, mode: str):
 
                 if symbols:
                     sol = sp.solve(eq, symbols[0])
-                    answer = f"{symbols[0]} = {', '.join(map(str, sol))}" if sol else "No real solution found"
+                    formatted_solutions = ", ".join(_format_solution_value(value) for value in sol)
+                    answer = f"{symbols[0]} = {formatted_solutions}" if sol else "No real solution found"
                     hint = f"Isolate the variable '{symbols[0]}' by applying inverse operations to both sides."
                 else:
                     is_true = sp.simplify(lhs - rhs) == 0
@@ -644,7 +645,7 @@ def solve_latex_expression(latex_str: str, mode: str):
                 answer = "Undefined"
                 hint = "This expression is undefined, for example because it divides by zero."
             else:
-                answer = str(simplified)
+                answer = _format_solution_value(simplified)
                 hint = "Follow order of operations (brackets, exponents, multiplication/division, addition/subtraction)."
 
         if mode == "Give Hint":
@@ -656,6 +657,14 @@ def solve_latex_expression(latex_str: str, mode: str):
             "Expression displayed; no result.",
             "The formatted preview is preserved above. Add missing operands or limits, or edit the expression to a solver-supported form.",
         )
+
+
+def _format_solution_value(value: sp.Expr) -> str:
+    rounded_floats = {
+        number: sp.Float(f"{float(number):.2f}")
+        for number in value.atoms(sp.Float)
+    }
+    return sp.sstr(value.xreplace(rounded_floats), full_prec=False)
 
 
 def _parse_latex_expression(latex_str: str):

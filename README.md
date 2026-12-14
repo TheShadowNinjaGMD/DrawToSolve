@@ -15,6 +15,7 @@
 Handwritten math recognition uses [GLM-OCR](https://huggingface.co/zai-org/GLM-OCR), a 0.9B-parameter multimodal OCR model. Formula recognition is prompted directly from the drawn image. The model runs locally and downloads its weights from Hugging Face on first launch. GLM-OCR is released under the MIT license. Recognition can still make mistakes; review the detected LaTeX before solving.
 
 Detected LaTeX is normalized automatically. Exports include a readable plain-text result and a Markdown code block; files are named with the equation and export time.
+Floating-point answers are rounded to two decimal places; exact fractions remain exact.
 
 Use the **Test OCR** panel to compare a drawing with expected LaTeX without solving it. The recognizer handles limits (for example, `\lim_{x\to 0} \frac{\sin x}{x}`), superscripts (`^{...}`; for example, `9^{49}`), subscripts (`_{...}`), common OCR confusions such as `|`/`1` and `z`/`2`, accidental `\sim` insertions between adjacent digits, and stacked `0/0` fractions mistaken for `%`. Mixed numbers are preserved when preparing expressions for solving. Handwriting recognition is not guaranteed to be perfect; review the editable LaTeX before solving. Select **Shape** eraser behavior, then use the canvas eraser to remove an entire connected mark by touching it. The draw tool remains selected until you manually choose another toolbar tool.
 

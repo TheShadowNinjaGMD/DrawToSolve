@@ -182,6 +182,17 @@ class LatexPreviewTests(unittest.TestCase):
 
 
 class SolveExpressionTests(unittest.TestCase):
+    def test_float_answers_are_rounded_to_two_decimal_places(self):
+        answer, _ = app.solve_latex_expression("7.120000000000000", "Solve")
+        rounded_answer, _ = app.solve_latex_expression("7.126", "Solve")
+        exact_fraction, _ = app.solve_latex_expression(r"\frac{1}{3}", "Solve")
+        equation_answer, _ = app.solve_latex_expression("x=7.126", "Solve")
+
+        self.assertEqual(answer, "7.12")
+        self.assertEqual(rounded_answer, "7.13")
+        self.assertEqual(exact_fraction, "1/3")
+        self.assertEqual(equation_answer, "x = 7.13")
+
     def test_zero_over_zero_returns_undefined_instead_of_nan(self):
         for expression in (r"\frac{0}{0}", "0/0", r"\frac{\sqrt[3]{3}}{0}"):
             with self.subTest(expression=expression):
