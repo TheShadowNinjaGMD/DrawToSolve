@@ -229,7 +229,7 @@ def _recognize_zero_over_zero(image: Image.Image) -> str | None:
 
 
 def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | None:
-    match = re.fullmatch(r"\s*([A-Za-z0-9])1([A-Za-z0-9])\s*", prediction)
+    match = re.fullmatch(r"\s*([A-Za-z0-9])(?:1|[.,]1?)([A-Za-z0-9])\s*", prediction)
     if not match:
         return None
 
@@ -951,4 +951,4 @@ This app currently loads `{OCR_MODEL_ID}`. To use a fine-tuned model, set `OCR_M
 
 if __name__ == "__main__":
     print('Buy us a coffee! Star or sponsor this project on github, it helps out a lot! :)')
-    demo.launch()
+    demo.launch(share=True)

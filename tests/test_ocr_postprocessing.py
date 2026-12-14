@@ -85,6 +85,17 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value="919"):
             self.assertEqual(app.recognize_math(image), r"9^{9}")
 
+    def test_corrects_caret_misread_as_decimal_point(self):
+        image = Image.new("RGB", (320, 220), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((55, 100, 55, 190), fill="black", width=6)
+        draw.line((120, 80, 150, 35), fill="black", width=6)
+        draw.line((150, 35, 180, 80), fill="black", width=6)
+        draw.line((240, 35, 240, 105), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="9.19"):
+            self.assertEqual(app.recognize_math(image), r"9^{9}")
+
     def test_does_not_convert_a_straight_one_to_a_caret(self):
         image = Image.new("RGB", (320, 220), "white")
         draw = ImageDraw.Draw(image)

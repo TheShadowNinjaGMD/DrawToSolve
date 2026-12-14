@@ -76,6 +76,8 @@ uv run --env-file .env app.py
 
 `.env` is ignored by Git; keep your token there and do not commit it.
 
+The app starts with Gradio sharing enabled and prints a public link. Anyone with that link can use the app while it is running; avoid entering private or sensitive drawings.
+
 ## Contributing
 
 Issues and pull requests are welcome. For larger changes, please open an issue first to discuss what you would like to change.
