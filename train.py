@@ -134,7 +134,9 @@ class GLMOcrDataCollator:
         for key in ("pixel_values", "image_grid_thw"):
             values = [example[key] for example in examples if key in example]
             if values:
-                batch[key] = torch.stack(values)
+                batch[key] = (
+                    torch.cat(values, dim=0) if key == "pixel_values" else torch.stack(values)
+                )
         return batch
 
 
