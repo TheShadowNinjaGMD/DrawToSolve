@@ -31,6 +31,7 @@ class _StubProcessor:
         return {
             "input_ids": torch.tensor([tokens]),
             "attention_mask": torch.ones((1, len(tokens)), dtype=torch.long),
+            "mm_token_type_ids": torch.tensor([[0, 0, 1, 1, 0, 1, 1][: len(tokens)]]),
         }
 
 
@@ -52,6 +53,7 @@ class GLMOcrMathDatasetTests(unittest.TestCase):
         self.assertEqual(example["input_ids"].tolist(), [1, 2, 3, 4, 10, 11])
         self.assertEqual(example["labels"].tolist(), [-100, -100, -100, -100, 10, 11])
         self.assertEqual(example["attention_mask"].tolist(), [1, 1, 1, 1, 1, 1])
+        self.assertEqual(example["mm_token_type_ids"].tolist(), [0, 0, 1, 1, 0, 1])
 
     def test_collator_concatenates_variable_sized_image_patches(self):
         collator = GLMOcrDataCollator(_StubProcessor())
@@ -61,12 +63,14 @@ class GLMOcrMathDatasetTests(unittest.TestCase):
             {
                 "input_ids": torch.tensor([1, 2]),
                 "labels": torch.tensor([-100, 2]),
+                "mm_token_type_ids": torch.tensor([0, 1]),
                 "pixel_values": first_pixels,
                 "image_grid_thw": torch.tensor([1, 2, 2]),
             },
             {
-                "input_ids": torch.tensor([1, 3]),
-                "labels": torch.tensor([-100, 3]),
+                "input_ids": torch.tensor([1, 3, 4]),
+                "labels": torch.tensor([-100, 3, 4]),
+                "mm_token_type_ids": torch.tensor([0, 1, 1]),
                 "pixel_values": second_pixels,
                 "image_grid_thw": torch.tensor([1, 2, 3]),
             },
@@ -76,6 +80,7 @@ class GLMOcrMathDatasetTests(unittest.TestCase):
 
         self.assertTrue(torch.equal(batch["pixel_values"], torch.cat([first_pixels, second_pixels])))
         self.assertEqual(batch["image_grid_thw"].tolist(), [[1, 2, 2], [1, 2, 3]])
+        self.assertEqual(batch["mm_token_type_ids"].tolist(), [[0, 1, 0], [0, 1, 1]])
 
 
 if __name__ == "__main__":

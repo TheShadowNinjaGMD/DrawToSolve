@@ -100,6 +100,10 @@ class GLMOcrMathDataset(Dataset[dict[str, Any]]):
             "attention_mask": full["attention_mask"].squeeze(0)[:input_ids.numel()],
             "labels": labels,
         }
+        if "mm_token_type_ids" in full:
+            result["mm_token_type_ids"] = full["mm_token_type_ids"].squeeze(0)[
+                :input_ids.numel()
+            ]
         for key in ("pixel_values", "image_grid_thw"):
             if key in full:
                 result[key] = full[key].squeeze(0)
@@ -131,6 +135,17 @@ class GLMOcrDataCollator:
             "attention_mask": attention_mask,
             "labels": labels,
         }
+        if any("mm_token_type_ids" in example for example in examples):
+            if not all("mm_token_type_ids" in example for example in examples):
+                raise ValueError("All examples must provide mm_token_type_ids")
+            mm_token_type_ids = torch.zeros_like(input_ids)
+            for row, example in enumerate(examples):
+                token_type_ids = example["mm_token_type_ids"]
+                if token_type_ids.numel() != example["input_ids"].numel():
+                    raise ValueError("mm_token_type_ids must match the input_ids length")
+                mm_token_type_ids[row, :token_type_ids.numel()] = token_type_ids
+            batch["mm_token_type_ids"] = mm_token_type_ids
+
         for key in ("pixel_values", "image_grid_thw"):
             values = [example[key] for example in examples if key in example]
             if values:
