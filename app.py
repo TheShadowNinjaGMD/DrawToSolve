@@ -741,6 +741,21 @@ with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
                 label="AI Mode",
             )
             detect_btn = gr.Button("Detect & Process", variant="primary")
+            with gr.Accordion("How OCR training works", open=False):
+                gr.Markdown(
+                    f"""Training uses **supervised fine-tuning**, not positive reinforcement learning:
+
+1. Each PNG is paired with its exact LaTeX transcription in an `image,text` CSV.
+2. `train.py` shows GLM-OCR the image and trains it to produce the labeled LaTeX. The prompt is
+   excluded from the training loss; `--max-target-length` limits the label tokens.
+3. A separate validation CSV measures validation loss and helps select the best checkpoint.
+
+There are no reward points or per-prediction penalties. When recognizing a new drawing, the model
+generates LaTeX directly from that image; it does not search for a visually similar PNG.
+
+This app currently loads `{OCR_MODEL_ID}`. To use a fine-tuned model, set `OCR_MODEL_ID` in
+`app.py` to the directory passed to `--output-dir` when training."""
+                )
 
         with gr.Column(scale=1):
             latex_out = gr.Textbox(label="Detected LaTeX Expression (edit if needed)", interactive=True)

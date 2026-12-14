@@ -90,9 +90,8 @@ class GLMOcrMathDataset(Dataset[dict[str, Any]]):
             )
 
         input_ids = full["input_ids"].squeeze(0)
-        if input_ids.numel() > self.max_target_length:
-            input_ids = input_ids[:self.max_target_length]
         prompt_length = min(prompt["input_ids"].shape[-1], input_ids.numel())
+        input_ids = input_ids[:prompt_length + self.max_target_length]
         labels = input_ids.clone()
         labels[:prompt_length] = -100
 
@@ -157,7 +156,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--gradient-accumulation-steps", type=int, default=4)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--weight-decay", type=float, default=0.01)
-    parser.add_argument("--max-target-length", type=int, default=256)
+    parser.add_argument(
+        "--max-target-length",
+        type=int,
+        default=256,
+        help="Maximum number of assistant response tokens (excluding the prompt)",
+    )
     parser.add_argument("--patience", type=int, default=3, help="Stop after this many stale evals")
     parser.add_argument("--num-workers", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)

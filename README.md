@@ -38,6 +38,8 @@ python train.py \
 
 The script selects the best checkpoint using validation loss and saves the model and processor in `models/math-ocr`. To use it in the app, change `OCR_MODEL_ID` in `app.py` to that directory. Use a held-out validation set with examples representative of the handwriting you want to recognize.
 
+This is **supervised fine-tuning**, not positive reinforcement learning. For each training PNG, `train.py` uses the paired LaTeX as the expected assistant response and updates the pretrained model to reduce token-prediction loss on that response. The prompt is excluded from the loss, and `--max-target-length` limits response tokens (not the prompt). Validation examples measure validation loss and help choose a checkpoint; they do not supply reward points or penalties. At inference, GLM-OCR generates LaTeX from the input image directly rather than looking up a visually similar training image.
+
 ### Collecting handwritten samples
 
 Run the sample collector to open a local drawing page:
