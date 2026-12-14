@@ -132,6 +132,19 @@ class SolveExpressionTests(unittest.TestCase):
         self.assertEqual(app.format_latex_expression(expression), expression)
         self.assertEqual(answer, "8/7")
 
+    def test_solves_limits_at_finite_values_and_infinity(self):
+        finite_answer, _ = app.solve_latex_expression(
+            r"\lim_{x\to 0} \frac{\sin x}{x}",
+            "Solve",
+        )
+        infinite_answer, _ = app.solve_latex_expression(
+            r"\lim_{x\to\infty} \frac{1}{x}",
+            "Solve",
+        )
+
+        self.assertEqual(finite_answer, "1")
+        self.assertEqual(infinite_answer, "0")
+
     def test_equation_with_undefined_side_returns_undefined(self):
         answer, _ = app.solve_latex_expression("0/0=1", "Solve")
 

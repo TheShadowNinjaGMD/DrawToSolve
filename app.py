@@ -119,7 +119,9 @@ def _predict_math(image: Image.Image) -> str:
                         "mark only once; never duplicate or invent strokes. A division "
                         "sign with a centered dot above and below a horizontal bar is "
                         "\\div. A horizontal fraction bar with a zero above and below "
-                        "is \\frac{0}{0}, not a percent sign. Return only the expression."
+                        "is \\frac{0}{0}, not a percent sign. Write limit notation as "
+                        "\\lim_{x\\to a} f(x), keeping the variable and target in the "
+                        "subscript. Return only the expression."
                     ),
                 },
             ],
@@ -761,7 +763,7 @@ def clear_drawing_state():
 # --- Gradio Interface (Member 2 UI Spec) ---
 with gr.Blocks(title="Draw-to-Detect Math Tool", fill_width=True) as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
-    gr.Markdown("Draw digits, operators, variables, roots, and expressions with superscripts (`^`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
+    gr.Markdown("Draw digits, operators, variables, roots, limits, and expressions with superscripts (`^`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
 
     with gr.Row():
         with gr.Column(scale=2):
