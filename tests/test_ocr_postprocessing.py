@@ -97,6 +97,17 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value="9.19"):
             self.assertEqual(app.recognize_math(image), r"9^{9}")
 
+    def test_keeps_caret_and_exponent_separate_when_their_bounds_touch(self):
+        image = Image.new("RGB", (320, 240), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((50, 60, 130, 60, 95, 190), fill="black", width=7)
+        draw.line((160, 180, 185, 120), fill="black", width=7)
+        draw.line((185, 120, 210, 180), fill="black", width=7)
+        draw.line((210, 90, 250, 90, 250, 110, 210, 155, 255, 155), fill="black", width=7)
+
+        with patch.object(app, "_predict_math", return_value="7.12"):
+            self.assertEqual(app.recognize_math(image), r"7^{2}")
+
     def test_groups_disconnected_strokes_of_exponent_digit(self):
         image = Image.new("RGB", (320, 220), "white")
         draw = ImageDraw.Draw(image)

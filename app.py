@@ -236,17 +236,24 @@ def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | Non
     ink, components = _ink_components(image)
     groups: list[tuple[int, int, int, int, int]] = []
     for component in sorted(components, key=lambda item: item[0]):
-        if groups and component[0] <= groups[-1][2] + 4:
+        if groups:
             previous = groups[-1]
-            groups[-1] = (
-                previous[0],
-                min(previous[1], component[1]),
-                max(previous[2], component[2]),
-                max(previous[3], component[3]),
-                previous[4] + component[4],
+            horizontal_gap = component[0] - previous[2]
+            vertical_gap = max(
+                0,
+                max(previous[1], component[1]) - min(previous[3], component[3]),
             )
-        else:
-            groups.append(component)
+            max_height = max(previous[3] - previous[1], component[3] - component[1])
+            if horizontal_gap <= 4 and 0 < vertical_gap <= max_height * 0.25:
+                groups[-1] = (
+                    previous[0],
+                    min(previous[1], component[1]),
+                    max(previous[2], component[2]),
+                    max(previous[3], component[3]),
+                    previous[4] + component[4],
+                )
+                continue
+        groups.append(component)
     if len(groups) != 3:
         return None
 
