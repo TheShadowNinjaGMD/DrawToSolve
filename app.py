@@ -822,6 +822,11 @@ def solve_and_export(latex_str: str, mode: str, sketch_data):
             if prediction and r"\vdash" not in prediction:
                 latex_str = prediction
 
+    if canvas_image is not None:
+        caret_power = _correct_caret_superscript(canvas_image, latex_str)
+        if caret_power is not None:
+            latex_str = caret_power
+
     latex_str = format_latex_expression(latex_str)
     answer, hint = solve_latex_expression(latex_str, mode)
     files = write_export_files(latex_str, create_export_contents(latex_str, answer, mode))

@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
 
+import numpy as np
 from PIL import Image, ImageDraw
 import transformers
 
@@ -117,6 +118,20 @@ class RecognitionFallbackTests(unittest.TestCase):
 
         with patch.object(app, "_predict_math", return_value="919"):
             self.assertEqual(app.recognize_math(image), "919")
+
+    def test_solve_button_corrects_existing_flat_ocr_from_canvas(self):
+        image = Image.new("RGB", (320, 220), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((50, 80, 125, 80, 75, 130, 50, 180, 125, 180), fill="black", width=6)
+        draw.line((150, 180, 180, 120), fill="black", width=6)
+        draw.line((180, 120, 210, 180), fill="black", width=6)
+        draw.line((240, 55, 275, 55, 275, 95), fill="black", width=6)
+        draw.line((275, 110, 275, 175), fill="black", width=6)
+
+        latex, answer, *_ = app.solve_and_export("214", "Solve", np.asarray(image))
+
+        self.assertEqual(latex, r"2^{4}")
+        self.assertEqual(answer, "16")
 
     def test_recovers_one_plus_one_when_model_only_detects_plus(self):
         image = Image.new("RGB", (400, 200), "white")
