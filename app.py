@@ -33,6 +33,9 @@ ocr_model = GlmOcrForConditionalGeneration.from_pretrained(
 def recognize_math(image: Image.Image) -> str:
     prediction = _predict_math(image)
     prediction = _correct_spurious_digit_relation(image, prediction)
+    absolute_value = _recognize_absolute_value(image, prediction)
+    if absolute_value is not None:
+        return absolute_value
     if re.fullmatch(r"\s*(?:%|\\%)\s*", prediction):
         zero_fraction = _recognize_zero_over_zero(image)
         if zero_fraction is not None:
@@ -226,6 +229,37 @@ def _recognize_zero_over_zero(image: Image.Image) -> str | None:
         return None
 
     return r"\frac{0}{0}"
+
+
+def _recognize_absolute_value(image: Image.Image, prediction: str) -> str | None:
+    match = re.fullmatch(r"\s*\\sqrt\s*\{\s*([A-Za-z0-9])\s*\}\s*", prediction)
+    if match is None:
+        return None
+
+    _, components = _ink_components(image)
+    if len(components) != 3:
+        return None
+
+    left, middle, right = sorted(components, key=lambda component: component[0])
+    left_width, left_height = left[2] - left[0], left[3] - left[1]
+    middle_width = middle[2] - middle[0]
+    right_width, right_height = right[2] - right[0], right[3] - right[1]
+    bar_height = max(left_height, right_height)
+    if (
+        left_width > left_height * 0.2
+        or right_width > right_height * 0.2
+        or min(left_height, right_height) < bar_height * 0.7
+        or abs(left[1] - right[1]) > bar_height * 0.25
+        or abs(left[3] - right[3]) > bar_height * 0.25
+        or left[2] >= middle[0]
+        or middle[2] >= right[0]
+        or middle[1] < max(left[1], right[1])
+        or middle[3] > min(left[3], right[3])
+        or middle_width >= min(middle[0] - left[2], right[0] - middle[2])
+    ):
+        return None
+
+    return f"|{match.group(1)}|"
 
 
 def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | None:

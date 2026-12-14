@@ -75,6 +75,27 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value=r"9^{49}"):
             self.assertEqual(app.recognize_math(image), r"9^{49}")
 
+    def test_corrects_square_root_misread_of_absolute_value_bars(self):
+        image = Image.new("RGB", (400, 260), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((65, 35, 65, 210), fill="black", width=6)
+        draw.line((335, 55, 335, 225), fill="black", width=6)
+        draw.line((190, 110, 210, 135), fill="black", width=6)
+        draw.line((210, 110, 190, 135), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value=r"\sqrt{x}"):
+            self.assertEqual(app.recognize_math(image), "|x|")
+
+    def test_does_not_convert_a_radical_to_absolute_value(self):
+        image = Image.new("RGB", (400, 260), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((65, 120, 80, 155, 100, 55, 110, 70, 300, 70), fill="black", width=6)
+        draw.line((190, 105, 210, 130), fill="black", width=6)
+        draw.line((210, 105, 190, 130), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value=r"\sqrt{x}"):
+            self.assertEqual(app.recognize_math(image), r"\sqrt{x}")
+
     def test_corrects_caret_misread_as_one_between_base_and_exponent(self):
         image = Image.new("RGB", (320, 220), "white")
         draw = ImageDraw.Draw(image)
