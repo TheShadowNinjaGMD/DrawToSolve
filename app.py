@@ -246,7 +246,6 @@ def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | Non
         and (caret[0] + caret[2]) < (exponent[0] + exponent[2])
         and base[2] <= caret[0] + min(base_width, caret_width) * 0.15
         and caret[2] <= exponent[0] + min(caret_width, exponent_width) * 0.15
-        and exponent[1] < base[1]
         and _is_caret_stroke(ink, caret)
     ):
         return None

@@ -80,7 +80,7 @@ class RecognitionFallbackTests(unittest.TestCase):
         draw.line((55, 100, 55, 190), fill="black", width=6)
         draw.line((120, 150, 175, 70), fill="black", width=6)
         draw.line((175, 70, 180, 160), fill="black", width=6)
-        draw.line((240, 35, 240, 105), fill="black", width=6)
+        draw.line((240, 105, 240, 175), fill="black", width=6)
 
         with patch.object(app, "_predict_math", return_value="919"):
             self.assertEqual(app.recognize_math(image), r"9^{9}")
