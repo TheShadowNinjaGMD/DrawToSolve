@@ -79,6 +79,26 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value="+"):
             self.assertEqual(app.recognize_math(image), "1+1")
 
+    def test_reads_stacked_zero_fraction_instead_of_percent(self):
+        image = Image.new("RGB", (320, 260), "white")
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((130, 45, 190, 95), outline="black", width=6)
+        draw.line((110, 120, 210, 120), fill="black", width=6)
+        draw.ellipse((130, 145, 190, 195), outline="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="%"):
+            self.assertEqual(app.recognize_math(image), r"\frac{0}{0}")
+
+    def test_keeps_a_diagonal_percent_sign_as_percent(self):
+        image = Image.new("RGB", (320, 260), "white")
+        draw = ImageDraw.Draw(image)
+        draw.ellipse((95, 35, 125, 65), outline="black", width=5)
+        draw.line((100, 175, 220, 45), fill="black", width=5)
+        draw.ellipse((195, 145, 225, 175), outline="black", width=5)
+
+        with patch.object(app, "_predict_math", return_value="%"):
+            self.assertEqual(app.recognize_math(image), "%")
+
 
 class LatexPreviewTests(unittest.TestCase):
     def test_renders_incomplete_operator_as_raw_latex(self):
@@ -86,6 +106,42 @@ class LatexPreviewTests(unittest.TestCase):
 
     def test_renders_sum_without_bounds_as_raw_latex(self):
         self.assertEqual(app.render_latex_preview(r"\sum 1"), "$$\n\\sum 1\n$$")
+
+    def test_renders_parser_rejected_latex_without_a_reading_error(self):
+        expression = r"\div^{1}/D"
+
+        self.assertEqual(
+            app.render_latex_preview(expression),
+            "$$\n\\div^{1}/D\n$$",
+        )
+
+
+class SolveExpressionTests(unittest.TestCase):
+    def test_zero_over_zero_returns_undefined_instead_of_nan(self):
+        for expression in (r"\frac{0}{0}", "0/0", r"\frac{\sqrt[3]{3}}{0}"):
+            with self.subTest(expression=expression):
+                answer, hint = app.solve_latex_expression(expression, "Solve")
+
+                self.assertEqual(answer, "Undefined")
+                self.assertIn("divides by zero", hint)
+
+    def test_mixed_number_keeps_the_whole_number_when_solving(self):
+        expression = r"1\frac{1}{7}"
+        answer, _ = app.solve_latex_expression(expression, "Solve")
+
+        self.assertEqual(app.format_latex_expression(expression), expression)
+        self.assertEqual(answer, "8/7")
+
+    def test_equation_with_undefined_side_returns_undefined(self):
+        answer, _ = app.solve_latex_expression("0/0=1", "Solve")
+
+        self.assertEqual(answer, "Undefined")
+
+    def test_unsupported_latex_keeps_preview_without_a_reading_error(self):
+        answer, hint = app.solve_latex_expression("+", "Solve")
+
+        self.assertEqual(answer, "Expression displayed; no result.")
+        self.assertIn("formatted preview is preserved", hint)
 
 
 if __name__ == "__main__":

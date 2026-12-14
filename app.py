@@ -33,6 +33,10 @@ ocr_model = GlmOcrForConditionalGeneration.from_pretrained(
 def recognize_math(image: Image.Image) -> str:
     prediction = _predict_math(image)
     prediction = _correct_spurious_digit_relation(image, prediction)
+    if re.fullmatch(r"\s*(?:%|\\%)\s*", prediction):
+        zero_fraction = _recognize_zero_over_zero(image)
+        if zero_fraction is not None:
+            return zero_fraction
     prediction = re.sub(r"(?i)^[Zz][\{\[]?(\d+)[\}\]]?$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^\{(\d+)\}$", lambda match: r"2^{%s}" % match.group(1), prediction)
     prediction = re.sub(r"(?i)^[Zz]\^(\d+)$", lambda match: r"2^{%s}" % match.group(1), prediction)
@@ -111,8 +115,11 @@ def _predict_math(image: Image.Image) -> str:
                         "strokes touch; for example, a handwritten 6 followed by 7 is "
                         "67, not 6\\sim 7. Only write \\sim when a distinct wavy "
                         "relation symbol is clearly drawn between expressions. Use "
-                        "^{...} for superscripts and _{...} for subscripts. Return "
-                        "only the expression."
+                        "^{...} for superscripts and _{...} for subscripts. Read each "
+                        "mark only once; never duplicate or invent strokes. A division "
+                        "sign with a centered dot above and below a horizontal bar is "
+                        "\\div. A horizontal fraction bar with a zero above and below "
+                        "is \\frac{0}{0}, not a percent sign. Return only the expression."
                     ),
                 },
             ],
@@ -175,6 +182,42 @@ def _ink_components(image: Image.Image) -> tuple[np.ndarray, list[tuple[int, int
         if pixel_count >= max(12, width * height // 500_000):
             components.append((x_min, y_min, x_max + 1, y_max + 1, pixel_count))
     return ink, components
+
+
+def _recognize_zero_over_zero(image: Image.Image) -> str | None:
+    _, components = _ink_components(image)
+    if len(components) != 3:
+        return None
+
+    top, middle, bottom = sorted(
+        components,
+        key=lambda component: (component[1] + component[3]) / 2,
+    )
+    top_width, top_height = top[2] - top[0], top[3] - top[1]
+    middle_width, middle_height = middle[2] - middle[0], middle[3] - middle[1]
+    bottom_width, bottom_height = bottom[2] - bottom[0], bottom[3] - bottom[1]
+    if (
+        middle_height > min(top_height, bottom_height) * 0.25
+        or middle_width < max(top_width, bottom_width) * 1.1
+        or not 0.55 <= top_width / top_height <= 1.5
+        or not 0.55 <= bottom_width / bottom_height <= 1.5
+        or abs(top_width - bottom_width) > max(top_width, bottom_width) * 0.5
+    ):
+        return None
+
+    top_center_x = (top[0] + top[2]) / 2
+    middle_center_x = (middle[0] + middle[2]) / 2
+    bottom_center_x = (bottom[0] + bottom[2]) / 2
+    digit_width = max(top_width, bottom_width)
+    if (
+        abs(top_center_x - bottom_center_x) > digit_width * 0.4
+        or abs(middle_center_x - (top_center_x + bottom_center_x) / 2) > digit_width * 0.4
+        or middle[1] - top[3] > max(top_height, bottom_height) * 0.65
+        or bottom[1] - middle[3] > max(top_height, bottom_height) * 0.65
+    ):
+        return None
+
+    return r"\frac{0}{0}"
 
 
 def _recognize_one_plus_one(image: Image.Image) -> str | None:
@@ -497,81 +540,74 @@ def solve_latex_expression(latex_str: str, mode: str):
         # Handle equations with '=' vs standard expressions
         if "=" in latex_str:
             lhs_str, rhs_str = latex_str.split("=", 1)
-            lhs = parse_latex(lhs_str.strip())
-            rhs = parse_latex(rhs_str.strip())
-            eq = sp.Eq(lhs, rhs)
-            symbols = list(eq.free_symbols)
-
-            if symbols:
-                sol = sp.solve(eq, symbols[0])
-                answer = f"{symbols[0]} = {', '.join(map(str, sol))}" if sol else "No real solution found"
-                hint = f"Isolate the variable '{symbols[0]}' by applying inverse operations to both sides."
+            lhs = _parse_latex_expression(lhs_str.strip())
+            rhs = _parse_latex_expression(rhs_str.strip())
+            if lhs.has(sp.zoo, sp.nan) or rhs.has(sp.zoo, sp.nan):
+                answer = "Undefined"
+                hint = "This equation contains an undefined expression, for example because it divides by zero."
             else:
-                is_true = sp.simplify(lhs - rhs) == 0
-                answer = "True (Balanced Equation)" if is_true else "False (Not Equal)"
-                hint = "Simplify both the left and right sides separately to check if they match."
+                eq = sp.Eq(lhs, rhs)
+                symbols = list(eq.free_symbols)
+
+                if symbols:
+                    sol = sp.solve(eq, symbols[0])
+                    answer = f"{symbols[0]} = {', '.join(map(str, sol))}" if sol else "No real solution found"
+                    hint = f"Isolate the variable '{symbols[0]}' by applying inverse operations to both sides."
+                else:
+                    is_true = sp.simplify(lhs - rhs) == 0
+                    answer = "True (Balanced Equation)" if is_true else "False (Not Equal)"
+                    hint = "Simplify both the left and right sides separately to check if they match."
         else:
-            expr = parse_latex(latex_str)
+            expr = _parse_latex_expression(latex_str)
             simplified = sp.simplify(expr)
-            answer = str(simplified)
-            hint = "Follow order of operations (brackets, exponents, multiplication/division, addition/subtraction)."
+            if simplified.has(sp.zoo, sp.nan):
+                answer = "Undefined"
+                hint = "This expression is undefined, for example because it divides by zero."
+            else:
+                answer = str(simplified)
+                hint = "Follow order of operations (brackets, exponents, multiplication/division, addition/subtraction)."
 
         if mode == "Give Hint":
             return "Hidden in Hint Mode", hint
         return answer, hint
 
     except LaTeXParsingError:
-        return "Could not read the detected LaTeX.", "Correct the LaTeX above and click 'Solve Expression'."
+        return (
+            "Expression displayed; no result.",
+            "The formatted preview is preserved above. Add missing operands or limits, or edit the expression to a solver-supported form.",
+        )
+
+
+def _parse_latex_expression(latex_str: str):
+    mixed_number = re.compile(r"(?<![A-Za-z0-9])(\d+)\s*\\frac\{(\d+)\}\{(\d+)\}")
+    normalized = mixed_number.sub(r"\1+\\frac{\2}{\3}", latex_str)
+    return parse_latex(normalized)
 
 
 def format_latex_expression(latex_str: str) -> str:
-    """Normalize parseable OCR LaTeX while preserving unparseable text for correction."""
-    latex_str = latex_str.strip()
-    if "=" in latex_str:
-        lhs_str, rhs_str = latex_str.split("=", 1)
-        try:
-            lhs = parse_latex(lhs_str.strip())
-            rhs = parse_latex(rhs_str.strip())
-        except LaTeXParsingError:
-            return latex_str
-        formatted = f"{sp.latex(lhs)} = {sp.latex(rhs)}"
-    else:
-        try:
-            formatted = sp.latex(parse_latex(latex_str))
-        except LaTeXParsingError:
-            return latex_str
-    if r"\times" in latex_str:
-        formatted = formatted.replace(r"\cdot", r"\times")
-    return formatted
+    """Keep OCR LaTeX intact so formatting cannot discard or reinterpret marks."""
+    return latex_str.strip()
 
 
 def render_latex_preview(latex_str: str) -> str:
     if not latex_str.strip():
         return "_Formatted math preview will appear here._"
 
-    try:
-        if "=" in latex_str:
-            lhs_str, rhs_str = latex_str.split("=", 1)
-            lhs = sp.latex(parse_latex(lhs_str.strip()))
-            rhs = sp.latex(parse_latex(rhs_str.strip()))
-            formatted = f"{lhs} = {rhs}"
-        else:
-            formatted = sp.latex(parse_latex(latex_str))
-    except LaTeXParsingError:
-        formatted = latex_str.strip()
-
-    if r"\times" in latex_str:
-        formatted = formatted.replace(r"\cdot", r"\times")
+    formatted = latex_str.strip()
+    if formatted.startswith("$$") and formatted.endswith("$$"):
+        formatted = formatted[2:-2].strip()
+    elif formatted.startswith("$") and formatted.endswith("$"):
+        formatted = formatted[1:-1].strip()
     return f"$$\n{formatted}\n$$"
 
 
 def _plain_latex(latex_str: str) -> str:
     if "=" in latex_str:
         lhs_str, rhs_str = latex_str.split("=", 1)
-        lhs = sp.sstr(parse_latex(lhs_str.strip())).replace("**", "^")
-        rhs = sp.sstr(parse_latex(rhs_str.strip())).replace("**", "^")
+        lhs = sp.sstr(_parse_latex_expression(lhs_str.strip())).replace("**", "^")
+        rhs = sp.sstr(_parse_latex_expression(rhs_str.strip())).replace("**", "^")
         return f"{lhs} = {rhs}"
-    return sp.sstr(parse_latex(latex_str)).replace("**", "^")
+    return sp.sstr(_parse_latex_expression(latex_str)).replace("**", "^")
 
 
 def write_export_files(latex_str: str, contents: tuple[str, str, str]) -> tuple[str, str, str]:
@@ -711,7 +747,7 @@ def clear_drawing_state():
 
 
 # --- Gradio Interface (Member 2 UI Spec) ---
-with gr.Blocks(title="Draw-to-Detect Math Tool") as demo:
+with gr.Blocks(title="Draw-to-Detect Math Tool", fill_width=True) as demo:
     gr.Markdown("# Draw-to-Detect Math Tool")
     gr.Markdown("Draw digits, operators, variables, roots, and expressions with superscripts (`^`) or subscripts (`_`). Choose a pen color from the drawing toolbar.")
 
