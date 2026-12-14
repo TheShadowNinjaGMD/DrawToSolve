@@ -44,7 +44,7 @@ def recognize_math(image: Image.Image) -> str:
     if re.fullmatch(r"\s*(?:\||\\(?:l|r)?vert|\\mid)\s*", prediction):
         return "1"
     vertical_mark = r"(?:1|\||\\(?:l|r)?vert)"
-    if re.fullmatch(
+    if re.fullmatch(r"\s*\+\s*", prediction) or re.fullmatch(
         rf"\s*(?:\+\s*{vertical_mark}|{vertical_mark}\s*\+\s*{vertical_mark})\s*",
         prediction,
     ):
@@ -558,7 +558,7 @@ def render_latex_preview(latex_str: str) -> str:
         else:
             formatted = sp.latex(parse_latex(latex_str))
     except LaTeXParsingError:
-        return "_Could not render this LaTeX. Check the expression above._"
+        formatted = latex_str.strip()
 
     if r"\times" in latex_str:
         formatted = formatted.replace(r"\cdot", r"\times")
