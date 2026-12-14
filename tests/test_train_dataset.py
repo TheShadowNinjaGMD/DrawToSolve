@@ -12,12 +12,32 @@ from train import GLMOcrDataCollator, GLMOcrMathDataset
 
 class _StubTokenizer:
     pad_token_id = 0
+    padding_side = "left"
 
     def pad(self, inputs, **kwargs):
+        input_ids = inputs["input_ids"]
+        max_length = max(sequence.numel() for sequence in input_ids)
+        padded_input_ids = []
+        attention_masks = []
+        for sequence in input_ids:
+            padding_length = max_length - sequence.numel()
+            if self.padding_side == "left":
+                padded_input_ids.append(
+                    torch.nn.functional.pad(sequence, (padding_length, 0), value=self.pad_token_id)
+                )
+                attention_masks.append(
+                    torch.nn.functional.pad(torch.ones_like(sequence), (padding_length, 0))
+                )
+            else:
+                padded_input_ids.append(
+                    torch.nn.functional.pad(sequence, (0, padding_length), value=self.pad_token_id)
+                )
+                attention_masks.append(
+                    torch.nn.functional.pad(torch.ones_like(sequence), (0, padding_length))
+                )
         return SimpleNamespace(
-            input_ids=torch.nn.utils.rnn.pad_sequence(
-                inputs["input_ids"], batch_first=True, padding_value=self.pad_token_id
-            )
+            input_ids=torch.stack(padded_input_ids),
+            attention_mask=torch.stack(attention_masks),
         )
 
 
@@ -80,7 +100,10 @@ class GLMOcrMathDatasetTests(unittest.TestCase):
 
         self.assertTrue(torch.equal(batch["pixel_values"], torch.cat([first_pixels, second_pixels])))
         self.assertEqual(batch["image_grid_thw"].tolist(), [[1, 2, 2], [1, 2, 3]])
-        self.assertEqual(batch["mm_token_type_ids"].tolist(), [[0, 1, 0], [0, 1, 1]])
+        self.assertEqual(batch["input_ids"].tolist(), [[0, 1, 2], [1, 3, 4]])
+        self.assertEqual(batch["attention_mask"].tolist(), [[0, 1, 1], [1, 1, 1]])
+        self.assertEqual(batch["labels"].tolist(), [[-100, -100, 2], [-100, 3, 4]])
+        self.assertEqual(batch["mm_token_type_ids"].tolist(), [[0, 0, 1], [0, 1, 1]])
 
 
 if __name__ == "__main__":

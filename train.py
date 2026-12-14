@@ -115,20 +115,30 @@ class GLMOcrDataCollator:
         self.processor = processor
 
     def __call__(self, examples: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
-        input_ids = self.processor.tokenizer.pad(
+        padded_inputs = self.processor.tokenizer.pad(
             {"input_ids": [example["input_ids"] for example in examples]},
             padding=True,
             return_tensors="pt",
-        ).input_ids
+        )
+        input_ids = padded_inputs.input_ids
+        attention_mask = padded_inputs.attention_mask
         pad_token_id = getattr(self.processor.tokenizer, "pad_token_id", None)
         if pad_token_id is None:
             raise ValueError("The model tokenizer must define a pad token")
-        attention_mask = input_ids.ne(pad_token_id)
+        padding_side = self.processor.tokenizer.padding_side
+        if padding_side not in {"left", "right"}:
+            raise ValueError(f"Unsupported tokenizer padding side: {padding_side}")
 
         labels = torch.full_like(input_ids, -100)
+        padding_offsets: list[int] = []
         for row, example in enumerate(examples):
+            input_length = example["input_ids"].numel()
+            if example["labels"].numel() != input_length:
+                raise ValueError("labels must match the input_ids length")
+            offset = input_ids.shape[1] - input_length if padding_side == "left" else 0
+            padding_offsets.append(offset)
             example_labels = example["labels"]
-            labels[row, :example_labels.numel()] = example_labels
+            labels[row, offset : offset + input_length] = example_labels
 
         batch: dict[str, torch.Tensor] = {
             "input_ids": input_ids,
@@ -139,11 +149,11 @@ class GLMOcrDataCollator:
             if not all("mm_token_type_ids" in example for example in examples):
                 raise ValueError("All examples must provide mm_token_type_ids")
             mm_token_type_ids = torch.zeros_like(input_ids)
-            for row, example in enumerate(examples):
+            for row, (example, offset) in enumerate(zip(examples, padding_offsets)):
                 token_type_ids = example["mm_token_type_ids"]
                 if token_type_ids.numel() != example["input_ids"].numel():
                     raise ValueError("mm_token_type_ids must match the input_ids length")
-                mm_token_type_ids[row, :token_type_ids.numel()] = token_type_ids
+                mm_token_type_ids[row, offset : offset + token_type_ids.numel()] = token_type_ids
             batch["mm_token_type_ids"] = mm_token_type_ids
 
         for key in ("pixel_values", "image_grid_thw"):
