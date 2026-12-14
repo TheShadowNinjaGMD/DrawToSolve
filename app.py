@@ -229,8 +229,16 @@ def _recognize_zero_over_zero(image: Image.Image) -> str | None:
 
 
 def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | None:
-    match = re.fullmatch(r"\s*([A-Za-z0-9])(?:1|[.,]1?)([A-Za-z0-9])\s*", prediction)
-    if not match:
+    flat_match = re.fullmatch(r"\s*([A-Za-z0-9])([19]|[.,]1?)([A-Za-z0-9])\s*", prediction)
+    latex_match = re.fullmatch(
+        r"\s*([A-Za-z0-9])\s*\^\s*\{\s*1([A-Za-z0-9]+)\s*\}\s*",
+        prediction,
+    )
+    if flat_match:
+        base_text, _, exponent_text = flat_match.groups()
+    elif latex_match:
+        base_text, exponent_text = latex_match.groups()
+    else:
         return None
 
     ink, components = _ink_components(image)
@@ -261,15 +269,24 @@ def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | Non
     base_width = base[2] - base[0]
     caret_width = caret[2] - caret[0]
     exponent_width = exponent[2] - exponent[0]
+    heights = (base[3] - base[1], caret[3] - caret[1], exponent[3] - exponent[1])
+    caret_baseline_offset = min(
+        abs(caret[3] - base[3]),
+        abs(caret[3] - exponent[3]),
+    )
+    misaligned_caret = (
+        caret_baseline_offset >= max(heights) * 0.25
+        and heights[1] <= max(heights) * 0.85
+    )
     if not (
         (base[0] + base[2]) < (caret[0] + caret[2])
         and (caret[0] + caret[2]) < (exponent[0] + exponent[2])
         and base[2] <= caret[0] + min(base_width, caret_width) * 0.15
         and caret[2] <= exponent[0] + min(caret_width, exponent_width) * 0.15
-        and _is_caret_stroke(ink, caret)
+        and (_is_caret_stroke(ink, caret) or misaligned_caret)
     ):
         return None
-    return f"{match.group(1)}^{{{match.group(2)}}}"
+    return f"{base_text}^{{{exponent_text}}}"
 
 
 def _is_caret_stroke(ink: np.ndarray, component: tuple[int, int, int, int, int]) -> bool:

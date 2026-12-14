@@ -108,6 +108,41 @@ class RecognitionFallbackTests(unittest.TestCase):
         with patch.object(app, "_predict_math", return_value="7.12"):
             self.assertEqual(app.recognize_math(image), r"7^{2}")
 
+    def test_removes_a_caret_misread_as_one_from_latex_exponent(self):
+        image = Image.new("RGB", (400, 280), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((60, 50, 60, 230), fill="black", width=6)
+        draw.line((155, 90, 175, 70, 175, 135), fill="black", width=6)
+        draw.line((280, 70, 280, 190), fill="black", width=6)
+        draw.line((250, 110, 310, 110), fill="black", width=6)
+        draw.line((300, 70, 300, 190), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value=r"1^{14}"):
+            self.assertEqual(app.recognize_math(image), r"1^{4}")
+
+    def test_corrects_caret_misread_as_nine_in_flat_power(self):
+        image = Image.new("RGB", (360, 300), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((60, 100, 130, 100, 100, 160, 60, 220, 140, 220), fill="black", width=6)
+        draw.line((150, 230, 153, 185, 166, 178, 170, 205, 180, 255), fill="black", width=6)
+        draw.line((250, 70, 250, 190), fill="black", width=6)
+        draw.line((220, 110, 280, 110), fill="black", width=6)
+        draw.line((270, 70, 270, 190), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value="294"):
+            self.assertEqual(app.recognize_math(image), r"2^{4}")
+
+    def test_preserves_aligned_two_digit_exponent(self):
+        image = Image.new("RGB", (320, 240), "white")
+        draw = ImageDraw.Draw(image)
+        draw.line((50, 50, 50, 210), fill="black", width=6)
+        draw.line((140, 70, 140, 140), fill="black", width=6)
+        draw.line((220, 70, 220, 140), fill="black", width=6)
+        draw.line((190, 100, 240, 100), fill="black", width=6)
+
+        with patch.object(app, "_predict_math", return_value=r"1^{14}"):
+            self.assertEqual(app.recognize_math(image), r"1^{14}")
+
     def test_groups_disconnected_strokes_of_exponent_digit(self):
         image = Image.new("RGB", (320, 220), "white")
         draw = ImageDraw.Draw(image)
