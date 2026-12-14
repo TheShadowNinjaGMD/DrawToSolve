@@ -238,8 +238,14 @@ def _correct_caret_superscript(image: Image.Image, prediction: str) -> str | Non
         return None
 
     base, caret, exponent = sorted(components, key=lambda component: component[0])
+    base_width = base[2] - base[0]
+    caret_width = caret[2] - caret[0]
+    exponent_width = exponent[2] - exponent[0]
     if not (
-        base[2] < caret[0] < caret[2] < exponent[0]
+        (base[0] + base[2]) < (caret[0] + caret[2])
+        and (caret[0] + caret[2]) < (exponent[0] + exponent[2])
+        and base[2] <= caret[0] + min(base_width, caret_width) * 0.15
+        and caret[2] <= exponent[0] + min(caret_width, exponent_width) * 0.15
         and exponent[1] < base[1]
         and _is_caret_stroke(ink, caret)
     ):
@@ -255,22 +261,22 @@ def _is_caret_stroke(ink: np.ndarray, component: tuple[int, int, int, int, int])
         return False
 
     top = mark[: max(1, height // 5)]
-    bottom = mark[height * 4 // 5 :]
+    lower = mark[height * 3 // 5 :]
     top_x = np.nonzero(top)[1]
-    bottom_x = np.nonzero(bottom)[1]
-    if not top_x.size or not bottom_x.size:
+    lower_x = np.nonzero(lower)[1]
+    if not top_x.size or not lower_x.size:
         return False
 
     top_center = top_x.mean()
     if width * 0.35 <= top_center <= width * 0.65:
-        return bool(bottom_x.min() < width * 0.3 and bottom_x.max() > width * 0.7)
+        return bool(lower_x.min() < width * 0.3 and lower_x.max() > width * 0.7)
 
     middle_rows = mark[height // 3 : height * 2 // 3]
     middle_x = np.nonzero(middle_rows)[1]
     return (
         top_center > width * 0.65
-        and bottom_x.min() < width * 0.3
-        and bottom_x.max() > width * 0.7
+        and lower_x.min() < width * 0.3
+        and lower_x.max() > width * 0.7
         and middle_x.size > 0
         and middle_x.mean() < top_center - width * 0.15
     )
